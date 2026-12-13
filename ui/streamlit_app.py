@@ -693,126 +693,135 @@ a = brief.analysis
 VCLASS = {"Favourable": "v-fav", "Competitive": "v-comp", "Hard to fill": "v-hard"}
 
 
-def graph_svg(ran: dict[str, list[float]]) -> str:
-    """Draw the StateGraph as declared, marking the path a run took.
+def graph_svg(ran: dict[str, list[float]], facts: dict) -> str:
+    """Draw the agent as the assessment's own reference flow, with this run on it.
 
-    A list of nodes does not show a graph. The two conditional edges, the
-    broaden loop back into the fetch node and the Send fan-out are the
-    structure worth seeing, so they are drawn rather than described.
+    Deliberately laid out and worded to match the flow chart in the brief, step
+    for step, so the two can be read side by side. Each box carries the brief's
+    label and, under it, the node in this graph that implements it. Edge labels
+    use the brief's words and are completed with what this run actually did --
+    "no, asked 2 questions", "yes, 41 of a 25 minimum".
     """
-    INK, GREY, BLUE, PAPER = "#15181d", "#c9c9c2", "#2e4a7d", "#fbfbf9"
-    SPINE_X, SPINE_W = 62, 190
-    BRANCH_X, BRANCH_W = 308, 172
-    H = 30
-    mid = SPINE_X + SPINE_W / 2
+    INK, GREY, BLUE, PAPER, FAINT = "#15181d", "#b9b9b2", "#2e4a7d", "#fbfbf9", "#8e8e86"
+    W = 596
+    SX, SW = 34, 252          # spine
+    BX, BW = 330, 208         # branch column
+    scx, bcx = SX + SW / 2, BX + BW / 2
 
-    spine = [
-        ("intake_request", 18),
-        ("assess_ambiguity", 76),
-        ("plan_search", 172),
-        ("gather_postings", 268),
-        ("analyse_batch", 378),
-        ("merge_findings", 444),
-        ("write_brief", 494),
-        ("render_markdown", 544),
-    ]
-    branches = [
-        ("clarify_with_user", 124, "ambiguous", 76),
-        ("approve_plan", 220, "approval on", 172),
-        ("broaden_search", 316, "too few", 268),
-    ]
-    y_of = {n: y for n, y in spine} | {n: y for n, y, _, _ in branches}
+    def took(n): return n in ran
 
-    def took(name: str) -> bool:
-        return name in ran
-
-    def box(name: str, x: float, y: float, w: float, label: str | None = None) -> str:
-        on = took(name)
-        pause = name in ("clarify_with_user", "approve_plan")
-        stroke = (BLUE if pause else INK) if on else GREY
+    def box(x, y, w, h, title, node, on, *, pause=False, faint=False):
+        stroke = GREY if not on else (BLUE if pause else INK)
+        if faint and not on:
+            stroke = "#dcdcd5"
         dash = "" if on else ' stroke-dasharray="3 3"'
-        weight = "600" if on else "400"
         fill = "#eef1f7" if (on and pause) else PAPER
-        text = label or name
-        n = f' <tspan fill="{BLUE}">x{len(ran[name])}</tspan>' if on and len(ran.get(name, [])) > 1 else ""
+        tcol = stroke if on else FAINT
+        mult = ""
+        if on and len(ran.get(node.split()[0], [])) > 1:
+            mult = f' <tspan fill="{BLUE}" font-size="10.5">x{len(ran[node.split()[0]])}</tspan>'
         return (
-            f'<rect x="{x}" y="{y}" width="{w}" height="{H}" fill="{fill}" '
-            f'stroke="{stroke}" stroke-width="1"{dash}/>'
-            f'<text x="{x + 10}" y="{y + 19.5}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" '
-            f'font-size="11.5" font-weight="{weight}" fill="{stroke}">{text}{n}</text>'
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="1" fill="{fill}" '
+            f'stroke="{stroke}" stroke-width="{1.4 if on else 1}"{dash}/>'
+            f'<text x="{x + 12}" y="{y + 19}" font-family="Inter,sans-serif" font-size="12.5" '
+            f'font-weight="{600 if on else 400}" fill="{tcol}">{title}</text>'
+            f'<text x="{x + 12}" y="{y + 34}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" '
+            f'font-size="10" fill="{tcol if on else "#c4c4bc"}" opacity="{1 if on else .9}">'
+            f'{node}{mult}</text>'
         )
 
-    def line(x1, y1, x2, y2, on, arrow=True):
+    def diamond(cy, title, node, on):
+        hw, hh = 132, 31
+        stroke = INK if on else GREY
+        return (
+            f'<path d="M{scx} {cy - hh} L{scx + hw} {cy} L{scx} {cy + hh} L{scx - hw} {cy} Z" '
+            f'fill="{PAPER}" stroke="{stroke}" stroke-width="1.4"/>'
+            f'<text x="{scx}" y="{cy + 4}" text-anchor="middle" font-family="Inter,sans-serif" '
+            f'font-size="12.5" font-weight="600" fill="{stroke}">{title}</text>'
+            f'<text x="{scx}" y="{cy + hh + 13}" text-anchor="middle" '
+            f'font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" '
+            f'fill="{FAINT}">{node}</text>'
+        )
+
+    def path(d, on, arrow=True, width=1.4):
         stroke = INK if on else GREY
         dash = "" if on else ' stroke-dasharray="3 3"'
-        head = ' marker-end="url(#a)"' if arrow else ""
-        return (f'<path d="M{x1} {y1} L{x2} {y2}" fill="none" stroke="{stroke}" '
-                f'stroke-width="1"{dash}{head}/>')
+        head = ' marker-end="url(#ar)"' if arrow else ""
+        return (f'<path d="{d}" fill="none" stroke="{stroke}" '
+                f'stroke-width="{width if on else 1}"{dash}{head}/>')
 
-    parts: list[str] = []
+    def label(x, y, text, on, anchor="start"):
+        return (f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="Inter,sans-serif" '
+                f'font-size="10.5" fill="{INK if on else FAINT}">{text}</text>')
 
-    # fan-out shown as stacked cards behind the analysis node
-    if len(ran.get("analyse_batch", [])) > 1:
-        for off in (8, 4):
-            parts.append(
-                f'<rect x="{SPINE_X + off}" y="{y_of["analyse_batch"] - off}" width="{SPINE_W}" '
-                f'height="{H}" fill="{PAPER}" stroke="{INK}" stroke-width="1" opacity="0.35"/>'
-            )
+    paused, broadened = facts["paused"], facts["broadened"]
+    g: list[str] = []
+
+    # ---- geometry, top to bottom, matching the brief's chart ----
+    y_intake, H = 10, 46
+    y_d1 = 118                      # centre of "Request clear?"
+    y_pause = 128
+    y_plan = 216
+    y_approve = 218                 # beyond the reference flow, drawn quietly
+    y_fetch = 292
+    y_d2 = 414                      # centre of "Enough postings?"
+    y_broaden = 424
+    y_analyse = 512
+    y_write = 588
+    y_out = 664
 
     # spine edges
-    for (a, ya), (b, yb) in zip(spine, spine[1:]):
-        parts.append(line(mid, ya + H, mid, yb, took(a) and took(b)))
+    g.append(path(f"M{scx} {y_intake + H} L{scx} {y_d1 - 30}", True))
+    g.append(path(f"M{scx} {y_d1 + 30} L{scx} {y_plan}", not paused))
+    g.append(label(scx + 8, y_d1 + 62, "yes", not paused))
+    g.append(path(f"M{scx} {y_plan + H} L{scx} {y_fetch}", True))
+    g.append(path(f"M{scx} {y_fetch + H} L{scx} {y_d2 - 30}", True))
+    g.append(path(f"M{scx} {y_d2 + 30} L{scx} {y_analyse}", True))
+    g.append(path(f"M{scx} {y_analyse + H} L{scx} {y_write}", True))
+    g.append(path(f"M{scx} {y_write + H} L{scx} {y_out}", True))
 
-    # branch edges: out to the side node and back to the spine below
-    for name, y, label, from_y in branches:
-        on = took(name)
-        bx, by = BRANCH_X, y
-        parts.append(line(SPINE_X + SPINE_W, from_y + H / 2, bx, by + H / 2, on))
-        label_fill = INK if on else GREY
-        parts.append(
-            f'<text x="{SPINE_X + SPINE_W + 8}" y="{(from_y + H / 2 + by + H / 2) / 2 - 5}" '
-            f'font-family="Inter,sans-serif" font-size="10" fill="{label_fill}">{label}</text>'
-        )
-        if name == "broaden_search":
-            # Loops back into the fetch node. Routed up the right-hand margin so
-            # it does not cross the plan-approval return.
-            lane = bx + BRANCH_W + 16
-            stroke = INK if on else GREY
-            dash = "" if on else ' stroke-dasharray="3 3"'
-            parts.append(
-                f'<path d="M{bx + BRANCH_W} {by + H / 2} L{lane} {by + H / 2} '
-                f'L{lane} {from_y + H / 2} L{SPINE_X + SPINE_W} {from_y + H / 2}" '
-                f'fill="none" stroke="{stroke}" stroke-width="1"{dash} marker-end="url(#a)"/>'
-            )
-            parts.append(
-                f'<text x="{lane - 2}" y="{(by + from_y) / 2 + 18}" text-anchor="end" '
-                f'font-family="Inter,sans-serif" font-size="10" fill="{stroke}">retry, max 2</text>'
-            )
-        else:
-            nxt = "plan_search" if name == "clarify_with_user" else "gather_postings"
-            back_y = y_of[nxt] + H / 2
-            parts.append(line(bx + 28, by + H, bx + 28, back_y, on, arrow=False))
-            parts.append(line(bx + 28, back_y, SPINE_X + SPINE_W, back_y, on))
+    # decision 1 -> pause -> back to the spine
+    g.append(path(f"M{scx + 132} {y_d1} L{BX} {y_pause + H / 2}", paused))
+    g.append(label(scx + 138, y_d1 - 8, facts["d1_label"], paused))
+    g.append(path(f"M{bcx} {y_pause + H} L{bcx} {y_plan - 16} L{scx} {y_plan - 16} L{scx} {y_plan}", paused))
+    g.append(label(bcx - 8, y_plan - 22, "resume with answers", paused, anchor="end"))
 
-    for name, y in spine:
-        parts.append(box(name, SPINE_X, y, SPINE_W))
-    for name, y, _, _ in branches:
-        parts.append(box(name, BRANCH_X, y, BRANCH_W))
+    # decision 2 -> broaden -> fetch again
+    g.append(path(f"M{scx + 132} {y_d2} L{BX} {y_broaden + H / 2}", broadened))
+    g.append(label(scx + 138, y_d2 - 8, facts["d2_too_few"], broadened))
+    g.append(label(scx + 8, y_d2 + 62, facts["d2_enough"], True))
+    lane = BX + BW + 18
+    g.append(path(f"M{BX + BW} {y_broaden + H / 2} L{lane} {y_broaden + H / 2} "
+                  f"L{lane} {y_fetch + H / 2} L{SX + SW} {y_fetch + H / 2}", broadened))
+    g.append(label(lane - 4, (y_broaden + y_fetch) / 2 + 30, "fetch again", broadened, anchor="end"))
 
-    # the two decision points, marked on the spine
-    for label, y in (("clear?", 76), ("enough?", 268)):
-        parts.append(
-            f'<text x="{SPINE_X - 8}" y="{y + 19.5}" text-anchor="end" '
-            f'font-family="Inter,sans-serif" font-size="10" fill="{BLUE}">{label}</text>'
-        )
+    # optional second pause, clearly outside the reference flow
+    g.append(path(f"M{SX + SW} {y_plan + 16} L{BX} {y_approve + 17}", took("approve_plan"), width=1))
+    g.append(path(f"M{bcx} {y_approve + 34} L{bcx} {y_fetch + H / 2} L{SX + SW} {y_fetch + H / 2}",
+                  took("approve_plan"), width=1))
+
+    # ---- boxes ----
+    g.append(box(SX, y_intake, SW, H, "Intake hiring request", "intake_request", took("intake_request")))
+    g.append(diamond(y_d1, "Request clear?", "assess_ambiguity \u2192 needs_clarification",
+                     took("assess_ambiguity")))
+    g.append(box(BX, y_pause, BW, H, "Pause: ask the user", "clarify_with_user", paused, pause=True))
+    g.append(box(SX, y_plan, SW, H, "Plan the search", "plan_search", took("plan_search")))
+    g.append(box(BX, y_approve, BW, 34, "Approve the plan", "approve_plan (optional)",
+                 took("approve_plan"), pause=True, faint=True))
+    g.append(box(SX, y_fetch, SW, H, "Fetch postings", "gather_postings", took("gather_postings")))
+    g.append(diamond(y_d2, "Enough postings?", "enough_postings (conditional edge)", True))
+    g.append(box(BX, y_broaden, BW, H, "Broaden the search", "broaden_search", broadened))
+    g.append(box(SX, y_analyse, SW, H, "Analyse in batches", "analyse_batch", took("analyse_batch")))
+    g.append(box(SX, y_write, SW, H, "Write the brief", "write_brief", took("write_brief")))
+    g.append(box(SX, y_out, SW, H, "Market brief", "merge_findings + render_markdown",
+                 took("render_markdown")))
 
     return (
-        f'<svg viewBox="0 0 548 592" width="100%" style="max-width:548px;margin:.2rem 0 .6rem" '
-        f'role="img" aria-label="The agent graph with the path this run took">'
-        f'<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" '
-        f'orient="auto"><path d="M0 1 L7 4 L0 7 z" fill="{INK}"/></marker></defs>'
-        + "".join(parts)
-        + "</svg>"
+        f'<svg viewBox="0 0 {W} 726" width="100%" style="max-width:{W}px;margin:.3rem 0 .5rem" '
+        f'role="img" aria-label="The assessment reference flow with this run marked on it">'
+        f'<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" '
+        f'markerHeight="6.5" orient="auto"><path d="M0 1 L7 4 L0 7 z" fill="{INK}"/></marker></defs>'
+        + "".join(g) + "</svg>"
     )
 
 
@@ -834,12 +843,40 @@ def render_run_view() -> None:
     c2.metric("Graph time", f"{total * 1000:.0f}ms" if total < 1 else f"{total:.1f}s")
     c3.metric("Jobs API calls", len(state.get("tool_calls_made") or []))
 
-    st.markdown('<div class="sechead" style="margin-top:1.4rem">The graph, and the path this run took</div>',
+    st.markdown('<div class="sechead" style="margin-top:1.4rem">The flow, and the path this run took</div>',
                 unsafe_allow_html=True)
-    st.markdown(graph_svg(ran), unsafe_allow_html=True)
+    st.caption(
+        "Laid out to match the reference flow in the assessment brief, step for step. "
+        "Each box carries the brief's label and the node that implements it."
+    )
+    rn0 = brief.run_notes
+    n_questions = len(rn0.questions_asked)
     st.markdown(
-        '<p class="foot">Solid is executed, dashed is declared but not routed through. '
-        'Blue nodes call interrupt().</p>',
+        graph_svg(
+            ran,
+            {
+                "paused": bool(n_questions),
+                "broadened": bool(rn0.broadened),
+                "d1_label": (
+                    f"no, asked {n_questions} question{'s' if n_questions != 1 else ''}"
+                    if n_questions else "no"
+                ),
+                "d2_too_few": (
+                    f"too few, broadened {len(rn0.broadened)}x" if rn0.broadened else "too few"
+                ),
+                "d2_enough": (
+                    f"retries used up, continued with {rn0.postings_fetched}"
+                    if rn0.broadened
+                    else f"yes, {rn0.postings_fetched} \u2265 {settings.min_postings} minimum"
+                ),
+            },
+        ),
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<p class="foot">Solid is executed, dashed is declared but this run did not route '
+        'through it. Blue boxes call interrupt(). Approving the plan is a second pause '
+        'beyond the reference flow, off unless ENABLE_PLAN_APPROVAL is set.</p>',
         unsafe_allow_html=True,
     )
 
