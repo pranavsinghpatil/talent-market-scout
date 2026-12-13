@@ -30,6 +30,7 @@ from __future__ import annotations
 import html
 import os
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -175,6 +176,28 @@ html,body,[class*="st-"],.stMarkdown{color:var(--ink);
 .excl{font-size:.86rem;line-height:1.55;padding:.4rem 0;border-bottom:1px solid var(--rule-2)}
 .excl b{font-weight:600}
 
+/* the run view ---------------------------------------------------------- */
+.gnode{display:grid;grid-template-columns:1.1rem 13rem 1fr 4.2rem;gap:.7rem;
+  align-items:baseline;padding:.3rem 0;font-size:.86rem;border-bottom:1px solid var(--rule-2)}
+.gnode .dot{color:var(--rule);line-height:1;font-size:.7rem}
+.gnode .nm{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem}
+.gnode .ds{color:var(--ink-3);font-size:.82rem}
+.gnode .ms{text-align:right;color:var(--ink-3);font-variant-numeric:tabular-nums;font-size:.78rem}
+.gnode.ran .dot{color:var(--ink)}
+.gnode.ran .nm{color:var(--ink);font-weight:600}
+.gnode.ran .ds{color:var(--ink-2)}
+.gnode.paused .dot,.gnode.paused .nm{color:var(--ask)}
+.gnode.skipped{opacity:.42}
+.gnode .rep{font-family:ui-monospace,monospace;font-size:.72rem;color:var(--ask)}
+.dec{border-left:3px solid var(--ask);background:var(--ask-bg);padding:.7rem .9rem;
+  margin:.5rem 0 .9rem;font-size:.87rem;line-height:1.55}
+.dec .q{font-weight:600;display:block;margin-bottom:.15rem}
+.dec .a{color:var(--ink-2)}
+.tcall{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;
+  padding:.28rem 0;border-bottom:1px solid var(--rule-2);display:flex;
+  justify-content:space-between;gap:1rem}
+.tcall .r{color:var(--ink-3);flex:none;font-variant-numeric:tabular-nums}
+
 /* streamlit chrome ----------------------------------------------------- */
 .stButton>button,[data-testid="stFormSubmitButton"] button,
 [data-testid="stBaseButton-secondaryFormSubmit"],[data-testid="stBaseButton-secondary"]{
@@ -212,6 +235,23 @@ E = html.escape
 # ---------------------------------------------------------------------------
 
 STAGES = ["Intake", "Clarify", "Plan", "Search", "Analyse", "Brief"]
+
+# The graph in declaration order, with what each node is for. Nodes a run did
+# not visit are still shown, greyed, so the whole architecture is legible from
+# one screen rather than only the path that happened to be taken.
+GRAPH_NODES: list[tuple[str, str]] = [
+    ("intake_request", "Free text to a typed request"),
+    ("assess_ambiguity", "Decide whether to pause"),
+    ("clarify_with_user", "interrupt() — ask the user"),
+    ("plan_search", "Title variants, location, window"),
+    ("approve_plan", "interrupt() — approve the plan"),
+    ("gather_postings", "Model-driven tool calling"),
+    ("broaden_search", "Widen after a thin fetch"),
+    ("analyse_batch", "Send fan-out, one per batch"),
+    ("merge_findings", "Deterministic merge"),
+    ("write_brief", "Facts plus wording"),
+    ("render_markdown", "Brief to Markdown"),
+]
 NODE_STAGE = {
     "intake_request": 0, "assess_ambiguity": 0,
     "clarify_with_user": 1,
@@ -254,7 +294,9 @@ def run_graph(payload, config) -> tuple[dict, dict | None]:
     rail = st.empty()
     reached = -1
     counts: dict[str, int] = {}
+    trace: list[dict] = st.session_state.setdefault("trace", [])
     render_rail(rail, reached, 0, "Starting")
+    clock = time.perf_counter()
 
     try:
         for chunk in graph.stream(payload, config=config, stream_mode="updates"):
@@ -266,6 +308,9 @@ def run_graph(payload, config) -> tuple[dict, dict | None]:
                     reached = max(reached, stage)
                 counts[node] = counts.get(node, 0) + 1
                 note = _progress_note(node, update, counts)
+                now = time.perf_counter()
+                trace.append({"node": node, "seconds": now - clock, "note": note})
+                clock = now
                 render_rail(rail, reached, min(reached + 1, len(STAGES) - 1), note)
     except Exception as exc:  # noqa: BLE001
         st.error(f"The run stopped: {exc}")
@@ -308,7 +353,7 @@ def _progress_note(node: str, update, counts: dict[str, int]) -> str:
 def reset() -> None:
     """Clear the run. Credentials are deliberately kept, so a viewer who has
     supplied a key does not have to paste it again for their next brief."""
-    for key in ("thread_id", "pending", "state", "request_text", "stage"):
+    for key in ("thread_id", "pending", "state", "request_text", "stage", "trace"):
         st.session_state.pop(key, None)
 
 
@@ -600,190 +645,335 @@ if brief is None:
 a = brief.analysis
 VCLASS = {"Favourable": "v-fav", "Competitive": "v-comp", "Hard to fill": "v-hard"}
 
-st.markdown(
-    f"""<div class="bhead">
-      <div>
-        <h2>{E(brief.role)} in {E(brief.location)}</h2>
-        <div class="date">Brief generated {brief.generated_on.isoformat()}</div>
-      </div>
-      <div class="verdict">
-        <div class="vl">Hiring outlook</div>
-        <div class="v {VCLASS.get(brief.hiring_outlook.verdict, '')}">
-          {E(brief.hiring_outlook.verdict)}</div>
-      </div>
-    </div>
-    <p class="vreason">{E(brief.hiring_outlook.reason)}</p>
-    <p class="summary">{E(brief.summary)}</p>""",
-    unsafe_allow_html=True,
-)
 
-# --- findings, each showing its own evidence base -------------------------
-if brief.insights:
-    base = max(a.relevant_postings, 1) if a else 1
-    rows = ['<div class="sechead">Findings</div>']
-    for ins in brief.insights:
-        pct = min(100, round(100 * ins.supporting_postings / base))
+def render_run_view() -> None:
+    """What the graph actually did: the path, the decisions, the calls, the state.
+
+    The brief is what a CSM reads. This is what an engineer reads -- the two
+    routing decisions the graph makes, which nodes ran and which did not, every
+    jobs-API call with its arguments, and the typed state the run ended on.
+    """
+    trace = st.session_state.get("trace") or []
+    ran: dict[str, list[float]] = {}
+    for step in trace:
+        ran.setdefault(step["node"], []).append(step["seconds"])
+
+    total = sum(sum(v) for v in ran.values())
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Nodes executed", len(trace))
+    c2.metric("Graph time", f"{total * 1000:.0f}ms" if total < 1 else f"{total:.1f}s")
+    c3.metric("Jobs API calls", len(state.get("tool_calls_made") or []))
+
+    st.markdown('<div class="sechead" style="margin-top:1.4rem">The path through the graph</div>',
+                unsafe_allow_html=True)
+    rows = []
+    for name, purpose in GRAPH_NODES:
+        times = ran.get(name)
+        if times:
+            cls = "paused" if name in ("clarify_with_user", "approve_plan") else "ran"
+            rep = f' <span class="rep">x{len(times)}</span>' if len(times) > 1 else ""
+            spent = sum(times)
+            ms = f"{spent * 1000:.0f}ms" if spent < 1 else f"{spent:.1f}s"
+        else:
+            cls, rep, ms = "skipped", "", "not taken"
         rows.append(
-            f'<div class="find c-{ins.confidence}">'
-            f'<p class="txt">{E(ins.statement)}</p>'
-            f'<div class="meta"><span class="tag">{E(ins.confidence)}</span>'
-            f'<span class="gauge"><span style="width:{pct}%"></span></span>'
-            f'<span class="base">{ins.supporting_postings:,} of {base:,} postings</span>'
-            f'</div></div>'
+            f'<div class="gnode {cls}"><span class="dot">{"\u25cf" if times else "\u25cb"}</span>'
+            f'<span class="nm">{E(name)}{rep}</span>'
+            f'<span class="ds">{E(purpose)}</span>'
+            f'<span class="ms">{ms}</span></div>'
         )
     st.markdown("".join(rows), unsafe_allow_html=True)
     st.markdown(
-        '<p class="foot">The bar is the share of analysed postings behind each finding. '
-        'Confidence is set from that count and its share, not from the wording.</p>',
+        '<p class="foot">Greyed nodes exist in the graph but this run did not route '
+        'through them. A node marked x N was fanned out by the Send API and ran that '
+        'many times in parallel.</p>',
         unsafe_allow_html=True,
     )
 
-# --- recommendations ------------------------------------------------------
-rec = brief.recommendations
-st.markdown('<div class="sechead" style="margin-top:2rem">What to do with it</div>',
-            unsafe_allow_html=True)
-band = (
-    f"{rec.salary_currency or ''} {rec.salary_band_low:,.0f} – {rec.salary_band_high:,.0f}"
-    if rec.salary_band_low is not None and rec.salary_band_high is not None
-    else "Not enough disclosed pay to quote a band"
-)
-rec_rows = [
-    f'<div class="kv"><span class="k">Advertise it as</span><span class="v">{E(rec.suggested_job_title)}</span></div>',
-    f'<div class="kv"><span class="k">Salary band, per year</span><span class="v">{E(band)}</span></div>',
-]
-if rec.lead_skills:
-    rec_rows.append(
-        f'<div class="kv"><span class="k">Lead the advert with</span>'
-        f'<span class="v">{E(", ".join(rec.lead_skills))}</span></div>'
-    )
-st.markdown("".join(rec_rows), unsafe_allow_html=True)
-for note in rec.notes:
-    st.markdown(f'<p class="foot">{E(note)}</p>', unsafe_allow_html=True)
-
-# --- evidence -------------------------------------------------------------
-if a:
-    st.markdown('<div class="sechead" style="margin-top:2rem">Evidence</div>',
+    # --- the two routing decisions the assessment asks for ----------------
+    st.markdown('<div class="sechead" style="margin-top:1.8rem">The two routing decisions</div>',
                 unsafe_allow_html=True)
-    left, right = st.columns(2, gap="large")
-
-    with left:
-        st.markdown("**Demand**")
-        kv = [
-            ("Relevant postings", f"{a.relevant_postings:,} of {a.total_analysed:,} analysed"),
-            ("Distinct employers", f"{a.distinct_employers:,}"),
-        ]
-        if a.recency_days_median is not None:
-            kv.append(("Median posting age", f"{a.recency_days_median:.0f} days"))
-        if a.top_employers:
-            kv.append(("Most active", f"{a.top_employers[0].employer} ({a.top_employers[0].postings})"))
-        st.markdown(
-            "".join(
-                f'<div class="kv"><span class="k">{E(k)}</span><span class="v">{E(v)}</span></div>'
-                for k, v in kv
-            ),
-            unsafe_allow_html=True,
+    rn_local = brief.run_notes
+    paused = bool(rn_local.questions_asked)
+    if paused:
+        answer = (
+            "Paused. "
+            + " ".join(f"Asked: {q}" for q in rn_local.questions_asked)
         )
-
-    with right:
-        st.markdown("**Pay**")
-        s = a.salary
-        kv = []
-        if s.median is not None:
-            cur = f"{s.currency} " if s.currency else ""
-            kv.append(("Median, per year", f"{cur}{s.median:,.0f}"))
-            if s.p25 is not None and s.p75 is not None:
-                kv.append(("Middle 50%", f"{cur}{s.p25:,.0f} – {s.p75:,.0f}"))
-        else:
-            kv.append(("Median, per year", "Not disclosed"))
-        kv.append(
-            ("Employers disclosing", f"{s.disclosed_postings:,} of {a.relevant_postings:,} ({s.disclosure_rate:.0%})")
-        )
-        if a.predicted_salaries_ignored:
-            kv.append(("API estimates excluded", f"{a.predicted_salaries_ignored:,}"))
-        st.markdown(
-            "".join(
-                f'<div class="kv"><span class="k">{E(k)}</span><span class="v">{E(v)}</span></div>'
-                for k, v in kv
-            ),
-            unsafe_allow_html=True,
-        )
-
-    # skills, as a measure rather than a table
-    if a.top_skills:
-        st.markdown("")
-        st.markdown("**Most requested skills**")
-        top = a.top_skills[:10]
-        widest = max((s.share for s in top), default=1) or 1
-        st.markdown(
-            "".join(
-                f'<div class="skill"><span class="nm">{E(s.skill)}</span>'
-                f'<span class="tr"><span class="fl" style="display:block;'
-                f'width:{max(2, round(100 * s.share / widest))}%"></span></span>'
-                f'<span class="pc">{s.share:.0%}</span></div>'
-                for s in top
-            ),
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            f'<p class="foot">Counted once per posting, over the '
-            f'{a.postings_naming_skills:,} postings that named at least one skill. '
-            f'The jobs API returns truncated snippets for most adverts, so these shares '
-            f'are floors, not estimates.</p>',
-            unsafe_allow_html=True,
-        )
-
-# --- the audit trail ------------------------------------------------------
-rn = brief.run_notes
-st.markdown('<div class="sechead" style="margin-top:2rem">How this was produced</div>',
-            unsafe_allow_html=True)
-
-if rn.questions_asked:
-    with st.expander(f"Questions the agent asked ({len(rn.questions_asked)})", expanded=False):
-        for q, ans in zip(rn.questions_asked, rn.answers_given + [""] * len(rn.questions_asked)):
-            st.markdown(f"**{q}**")
-            st.markdown(ans.split(": ", 1)[-1] if ans else "_no answer given_")
-
-if rn.excluded_examples:
-    with st.expander(
-        f"Postings excluded as off-role ({brief.analysis.irrelevant_postings if brief.analysis else 0})"
-    ):
-        st.caption("A sample, so the agent's relevance judgement can be checked rather than trusted.")
-        st.markdown(
-            "".join(f'<div class="excl">{E(x)}</div>' for x in rn.excluded_examples),
-            unsafe_allow_html=True,
-        )
-
-with st.expander("Assumptions and data quality"):
-    items = [*rn.assumptions, *rn.data_quality_warnings, *rn.broadened]
-    if items:
-        for item in items:
-            st.markdown(f"- {item}")
     else:
-        st.markdown("_No assumptions were needed._")
-    st.caption(
-        f"{rn.postings_fetched:,} postings fetched over {rn.fetch_attempts} "
-        f"search attempt(s); {rn.postings_analysed:,} analysed."
+        answer = "Did not pause — the role and location were specific enough to search as given."
+    st.markdown(
+        f'<div class="dec"><span class="q">Request clear? &nbsp;→&nbsp; '
+        f'{"No" if paused else "Yes"}</span>'
+        f'<span class="a">{E(answer)}</span></div>',
+        unsafe_allow_html=True,
     )
-    if rn.errors:
-        st.markdown("**Errors handled during the run**")
-        for err in rn.errors:
-            st.markdown(f"- {err}")
 
-with st.expander("Graph run log"):
-    for line in state.get("run_log", []):
-        st.text(line)
-    if state.get("tool_calls_made"):
-        st.markdown("**Jobs API calls**")
-        for call in state["tool_calls_made"]:
-            st.text(call)
+    attempts = rn_local.fetch_attempts
+    fetched = rn_local.postings_fetched
+    if rn_local.broadened:
+        detail = (
+            f"Broadened {len(rn_local.broadened)} time(s) before continuing: "
+            + "; ".join(rn_local.broadened)
+            + f". Final fetch returned {fetched} postings over {attempts} attempt(s)."
+        )
+        verdict = "No — broadened and fetched again"
+    else:
+        detail = (
+            f"{fetched} postings on the first fetch, at or above the "
+            f"{settings.min_postings} minimum, so the run went straight to analysis."
+        )
+        verdict = "Yes"
+    st.markdown(
+        f'<div class="dec"><span class="q">Enough postings? &nbsp;→&nbsp; {E(verdict)}</span>'
+        f'<span class="a">{E(detail)}</span></div>',
+        unsafe_allow_html=True,
+    )
 
-# --- take it away ---------------------------------------------------------
-st.markdown("")
-c1, c2, c3 = st.columns([1, 1, 2])
-c1.download_button("Markdown", markdown, file_name="market-brief.md", mime="text/markdown")
-c2.download_button(
-    "JSON", brief.model_dump_json(indent=2), file_name="market-brief.json", mime="application/json"
-)
-if c3.button("Start a new brief", use_container_width=True):
-    reset()
-    st.rerun()
+    # --- what the model asked the jobs API for ----------------------------
+    tool_calls = state.get("tool_calls_made") or []
+    if tool_calls:
+        st.markdown('<div class="sechead" style="margin-top:1.8rem">Jobs API calls the model chose</div>',
+                    unsafe_allow_html=True)
+        rows = []
+        for call in tool_calls:
+            if "->" in call:
+                left, _, right = call.rpartition("->")
+            else:
+                left, right = call, ""
+            rows.append(
+                f'<div class="tcall"><span>{E(left.strip())}</span>'
+                f'<span class="r">{E(right.strip())}</span></div>'
+            )
+        st.markdown("".join(rows), unsafe_allow_html=True)
+        st.markdown(
+            '<p class="foot">The jobs API is bound to the model as a LangChain tool; '
+            'the model decides how many calls to make and with what arguments. A '
+            'deterministic fallback runs the plan directly if it makes none.</p>',
+            unsafe_allow_html=True,
+        )
+
+    # --- the typed state the run ended on ---------------------------------
+    st.markdown('<div class="sechead" style="margin-top:1.8rem">Graph state at the end</div>',
+                unsafe_allow_html=True)
+    req = state.get("hiring_request")
+    plan = state.get("search_plan")
+    fields = [
+        ("raw_request", state.get("raw_request", "")),
+        ("hiring_request.role", getattr(req, "role", "")),
+        ("hiring_request.location", getattr(req, "location", "")),
+        ("hiring_request.country_code", getattr(req, "country_code", "")),
+        ("search_plan.title_variants", ", ".join(getattr(plan, "title_variants", []) or [])),
+        ("search_plan.days_old", getattr(plan, "days_old", "")),
+        ("postings (deduped)", len(state.get("postings") or [])),
+        ("fetch_attempts", state.get("fetch_attempts", 0)),
+        ("batch_findings", len(state.get("batch_findings") or [])),
+        ("clarification_rounds", state.get("clarification_rounds", 0)),
+    ]
+    st.markdown(
+        "".join(
+            f'<div class="kv"><span class="k">{E(k)}</span>'
+            f'<span class="v">{E(str(v)) if str(v) else "—"}</span></div>'
+            for k, v in fields
+        ),
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<p class="foot">postings carries a reducer that de-duplicates on merge, so the '
+        'count holds across repeated fetches; batch_findings is appended to by every '
+        'parallel analysis node, which is how the fan-in works without a collection step.</p>',
+        unsafe_allow_html=True,
+    )
+
+    with st.expander("Full run log"):
+        for line in state.get("run_log", []):
+            st.text(line)
+
+
+tab_brief, tab_run = st.tabs(["Brief", "How it ran"])
+
+with tab_run:
+    render_run_view()
+
+with tab_brief:
+    st.markdown(
+        f"""<div class="bhead">
+          <div>
+            <h2>{E(brief.role)} in {E(brief.location)}</h2>
+            <div class="date">Brief generated {brief.generated_on.isoformat()}</div>
+          </div>
+          <div class="verdict">
+            <div class="vl">Hiring outlook</div>
+            <div class="v {VCLASS.get(brief.hiring_outlook.verdict, '')}">
+              {E(brief.hiring_outlook.verdict)}</div>
+          </div>
+        </div>
+        <p class="vreason">{E(brief.hiring_outlook.reason)}</p>
+        <p class="summary">{E(brief.summary)}</p>""",
+        unsafe_allow_html=True,
+    )
+
+    # --- findings, each showing its own evidence base -------------------------
+    if brief.insights:
+        base = max(a.relevant_postings, 1) if a else 1
+        rows = ['<div class="sechead">Findings</div>']
+        for ins in brief.insights:
+            pct = min(100, round(100 * ins.supporting_postings / base))
+            rows.append(
+                f'<div class="find c-{ins.confidence}">'
+                f'<p class="txt">{E(ins.statement)}</p>'
+                f'<div class="meta"><span class="tag">{E(ins.confidence)}</span>'
+                f'<span class="gauge"><span style="width:{pct}%"></span></span>'
+                f'<span class="base">{ins.supporting_postings:,} of {base:,} postings</span>'
+                f'</div></div>'
+            )
+        st.markdown("".join(rows), unsafe_allow_html=True)
+        st.markdown(
+            '<p class="foot">The bar is the share of analysed postings behind each finding. '
+            'Confidence is set from that count and its share, not from the wording.</p>',
+            unsafe_allow_html=True,
+        )
+
+    # --- recommendations ------------------------------------------------------
+    rec = brief.recommendations
+    st.markdown('<div class="sechead" style="margin-top:2rem">What to do with it</div>',
+                unsafe_allow_html=True)
+    band = (
+        f"{rec.salary_currency or ''} {rec.salary_band_low:,.0f} – {rec.salary_band_high:,.0f}"
+        if rec.salary_band_low is not None and rec.salary_band_high is not None
+        else "Not enough disclosed pay to quote a band"
+    )
+    rec_rows = [
+        f'<div class="kv"><span class="k">Advertise it as</span><span class="v">{E(rec.suggested_job_title)}</span></div>',
+        f'<div class="kv"><span class="k">Salary band, per year</span><span class="v">{E(band)}</span></div>',
+    ]
+    if rec.lead_skills:
+        rec_rows.append(
+            f'<div class="kv"><span class="k">Lead the advert with</span>'
+            f'<span class="v">{E(", ".join(rec.lead_skills))}</span></div>'
+        )
+    st.markdown("".join(rec_rows), unsafe_allow_html=True)
+    for note in rec.notes:
+        st.markdown(f'<p class="foot">{E(note)}</p>', unsafe_allow_html=True)
+
+    # --- evidence -------------------------------------------------------------
+    if a:
+        st.markdown('<div class="sechead" style="margin-top:2rem">Evidence</div>',
+                    unsafe_allow_html=True)
+        left, right = st.columns(2, gap="large")
+
+        with left:
+            st.markdown("**Demand**")
+            kv = [
+                ("Relevant postings", f"{a.relevant_postings:,} of {a.total_analysed:,} analysed"),
+                ("Distinct employers", f"{a.distinct_employers:,}"),
+            ]
+            if a.recency_days_median is not None:
+                kv.append(("Median posting age", f"{a.recency_days_median:.0f} days"))
+            if a.top_employers:
+                kv.append(("Most active", f"{a.top_employers[0].employer} ({a.top_employers[0].postings})"))
+            st.markdown(
+                "".join(
+                    f'<div class="kv"><span class="k">{E(k)}</span><span class="v">{E(v)}</span></div>'
+                    for k, v in kv
+                ),
+                unsafe_allow_html=True,
+            )
+
+        with right:
+            st.markdown("**Pay**")
+            s = a.salary
+            kv = []
+            if s.median is not None:
+                cur = f"{s.currency} " if s.currency else ""
+                kv.append(("Median, per year", f"{cur}{s.median:,.0f}"))
+                if s.p25 is not None and s.p75 is not None:
+                    kv.append(("Middle 50%", f"{cur}{s.p25:,.0f} – {s.p75:,.0f}"))
+            else:
+                kv.append(("Median, per year", "Not disclosed"))
+            kv.append(
+                ("Employers disclosing", f"{s.disclosed_postings:,} of {a.relevant_postings:,} ({s.disclosure_rate:.0%})")
+            )
+            if a.predicted_salaries_ignored:
+                kv.append(("API estimates excluded", f"{a.predicted_salaries_ignored:,}"))
+            st.markdown(
+                "".join(
+                    f'<div class="kv"><span class="k">{E(k)}</span><span class="v">{E(v)}</span></div>'
+                    for k, v in kv
+                ),
+                unsafe_allow_html=True,
+            )
+
+        # skills, as a measure rather than a table
+        if a.top_skills:
+            st.markdown("")
+            st.markdown("**Most requested skills**")
+            top = a.top_skills[:10]
+            widest = max((s.share for s in top), default=1) or 1
+            st.markdown(
+                "".join(
+                    f'<div class="skill"><span class="nm">{E(s.skill)}</span>'
+                    f'<span class="tr"><span class="fl" style="display:block;'
+                    f'width:{max(2, round(100 * s.share / widest))}%"></span></span>'
+                    f'<span class="pc">{s.share:.0%}</span></div>'
+                    for s in top
+                ),
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                f'<p class="foot">Counted once per posting, over the '
+                f'{a.postings_naming_skills:,} postings that named at least one skill. '
+                f'The jobs API returns truncated snippets for most adverts, so these shares '
+                f'are floors, not estimates.</p>',
+                unsafe_allow_html=True,
+            )
+
+    # --- the audit trail ------------------------------------------------------
+    rn = brief.run_notes
+    st.markdown('<div class="sechead" style="margin-top:2rem">How this was produced</div>',
+                unsafe_allow_html=True)
+    st.caption("The full graph trace, routing decisions and API calls are in the "
+               "**How it ran** tab above.")
+
+    if rn.questions_asked:
+        with st.expander(f"Questions the agent asked ({len(rn.questions_asked)})", expanded=False):
+            for q, ans in zip(rn.questions_asked, rn.answers_given + [""] * len(rn.questions_asked)):
+                st.markdown(f"**{q}**")
+                st.markdown(ans.split(": ", 1)[-1] if ans else "_no answer given_")
+
+    if rn.excluded_examples:
+        with st.expander(
+            f"Postings excluded as off-role ({brief.analysis.irrelevant_postings if brief.analysis else 0})"
+        ):
+            st.caption("A sample, so the agent's relevance judgement can be checked rather than trusted.")
+            st.markdown(
+                "".join(f'<div class="excl">{E(x)}</div>' for x in rn.excluded_examples),
+                unsafe_allow_html=True,
+            )
+
+    with st.expander("Assumptions and data quality"):
+        items = [*rn.assumptions, *rn.data_quality_warnings, *rn.broadened]
+        if items:
+            for item in items:
+                st.markdown(f"- {item}")
+        else:
+            st.markdown("_No assumptions were needed._")
+        st.caption(
+            f"{rn.postings_fetched:,} postings fetched over {rn.fetch_attempts} "
+            f"search attempt(s); {rn.postings_analysed:,} analysed."
+        )
+        if rn.errors:
+            st.markdown("**Errors handled during the run**")
+            for err in rn.errors:
+                st.markdown(f"- {err}")
+
+    # --- take it away ---------------------------------------------------------
+    st.markdown("")
+    c1, c2, c3 = st.columns([1, 1, 2])
+    c1.download_button("Markdown", markdown, file_name="market-brief.md", mime="text/markdown")
+    c2.download_button(
+        "JSON", brief.model_dump_json(indent=2), file_name="market-brief.json", mime="application/json"
+    )
+    if c3.button("Start a new brief", use_container_width=True):
+        reset()
+        st.rerun()
