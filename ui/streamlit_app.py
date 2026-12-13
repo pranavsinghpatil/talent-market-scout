@@ -132,11 +132,11 @@ html,body,[class*="st-"],.stMarkdown{color:var(--ink);
 .bhead h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:1.72rem;
   line-height:1.22;letter-spacing:-.015em;margin:0}
 .bhead .date{font-size:.74rem;color:var(--ink-3);margin-top:.3rem}
-.verdict{flex:none;text-align:right}
+.verdict{flex:none;text-align:right;max-width:19rem}
 .verdict .v{font-size:1.02rem;font-weight:600;line-height:1.2;white-space:nowrap}
 .verdict .vl{font-size:.68rem;color:var(--ink-3);margin-bottom:.15rem}
 .v-fav{color:var(--high)} .v-comp{color:var(--med)} .v-hard{color:var(--low)}
-.vreason{font-size:.85rem;color:var(--ink-2);line-height:1.55;margin:0 0 1.5rem;max-width:62ch}
+.verdict .vwhy{font-size:.78rem;color:var(--ink-2);line-height:1.5;margin:.3rem 0 0}
 .summary{font-family:Newsreader,Georgia,serif;font-size:1.1rem;line-height:1.66;
   margin:0 0 2rem;max-width:58ch}
 
@@ -464,11 +464,7 @@ def key_panel(expanded: bool, note: str = "") -> None:
 # ---------------------------------------------------------------------------
 
 st.markdown(
-    f"""<div class="mast">
-      <h1>Talent Market Scout</h1>
-      <div class="cfg">{E(settings.jobs_provider)} &nbsp;/&nbsp; {E(settings.llm_model.split(':')[-1])}<br>
-      min {settings.min_postings} postings &nbsp;/&nbsp; batches of {settings.batch_size}</div>
-    </div>""",
+    """<div class="mast"><h1>Talent Market Scout</h1></div>""",
     unsafe_allow_html=True,
 )
 
@@ -697,6 +693,129 @@ a = brief.analysis
 VCLASS = {"Favourable": "v-fav", "Competitive": "v-comp", "Hard to fill": "v-hard"}
 
 
+def graph_svg(ran: dict[str, list[float]]) -> str:
+    """Draw the StateGraph as declared, marking the path a run took.
+
+    A list of nodes does not show a graph. The two conditional edges, the
+    broaden loop back into the fetch node and the Send fan-out are the
+    structure worth seeing, so they are drawn rather than described.
+    """
+    INK, GREY, BLUE, PAPER = "#15181d", "#c9c9c2", "#2e4a7d", "#fbfbf9"
+    SPINE_X, SPINE_W = 62, 190
+    BRANCH_X, BRANCH_W = 308, 172
+    H = 30
+    mid = SPINE_X + SPINE_W / 2
+
+    spine = [
+        ("intake_request", 18),
+        ("assess_ambiguity", 76),
+        ("plan_search", 172),
+        ("gather_postings", 268),
+        ("analyse_batch", 378),
+        ("merge_findings", 444),
+        ("write_brief", 494),
+        ("render_markdown", 544),
+    ]
+    branches = [
+        ("clarify_with_user", 124, "ambiguous", 76),
+        ("approve_plan", 220, "approval on", 172),
+        ("broaden_search", 316, "too few", 268),
+    ]
+    y_of = {n: y for n, y in spine} | {n: y for n, y, _, _ in branches}
+
+    def took(name: str) -> bool:
+        return name in ran
+
+    def box(name: str, x: float, y: float, w: float, label: str | None = None) -> str:
+        on = took(name)
+        pause = name in ("clarify_with_user", "approve_plan")
+        stroke = (BLUE if pause else INK) if on else GREY
+        dash = "" if on else ' stroke-dasharray="3 3"'
+        weight = "600" if on else "400"
+        fill = "#eef1f7" if (on and pause) else PAPER
+        text = label or name
+        n = f' <tspan fill="{BLUE}">x{len(ran[name])}</tspan>' if on and len(ran.get(name, [])) > 1 else ""
+        return (
+            f'<rect x="{x}" y="{y}" width="{w}" height="{H}" fill="{fill}" '
+            f'stroke="{stroke}" stroke-width="1"{dash}/>'
+            f'<text x="{x + 10}" y="{y + 19.5}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" '
+            f'font-size="11.5" font-weight="{weight}" fill="{stroke}">{text}{n}</text>'
+        )
+
+    def line(x1, y1, x2, y2, on, arrow=True):
+        stroke = INK if on else GREY
+        dash = "" if on else ' stroke-dasharray="3 3"'
+        head = ' marker-end="url(#a)"' if arrow else ""
+        return (f'<path d="M{x1} {y1} L{x2} {y2}" fill="none" stroke="{stroke}" '
+                f'stroke-width="1"{dash}{head}/>')
+
+    parts: list[str] = []
+
+    # fan-out shown as stacked cards behind the analysis node
+    if len(ran.get("analyse_batch", [])) > 1:
+        for off in (8, 4):
+            parts.append(
+                f'<rect x="{SPINE_X + off}" y="{y_of["analyse_batch"] - off}" width="{SPINE_W}" '
+                f'height="{H}" fill="{PAPER}" stroke="{INK}" stroke-width="1" opacity="0.35"/>'
+            )
+
+    # spine edges
+    for (a, ya), (b, yb) in zip(spine, spine[1:]):
+        parts.append(line(mid, ya + H, mid, yb, took(a) and took(b)))
+
+    # branch edges: out to the side node and back to the spine below
+    for name, y, label, from_y in branches:
+        on = took(name)
+        bx, by = BRANCH_X, y
+        parts.append(line(SPINE_X + SPINE_W, from_y + H / 2, bx, by + H / 2, on))
+        label_fill = INK if on else GREY
+        parts.append(
+            f'<text x="{SPINE_X + SPINE_W + 8}" y="{(from_y + H / 2 + by + H / 2) / 2 - 5}" '
+            f'font-family="Inter,sans-serif" font-size="10" fill="{label_fill}">{label}</text>'
+        )
+        if name == "broaden_search":
+            # Loops back into the fetch node. Routed up the right-hand margin so
+            # it does not cross the plan-approval return.
+            lane = bx + BRANCH_W + 16
+            stroke = INK if on else GREY
+            dash = "" if on else ' stroke-dasharray="3 3"'
+            parts.append(
+                f'<path d="M{bx + BRANCH_W} {by + H / 2} L{lane} {by + H / 2} '
+                f'L{lane} {from_y + H / 2} L{SPINE_X + SPINE_W} {from_y + H / 2}" '
+                f'fill="none" stroke="{stroke}" stroke-width="1"{dash} marker-end="url(#a)"/>'
+            )
+            parts.append(
+                f'<text x="{lane - 2}" y="{(by + from_y) / 2 + 18}" text-anchor="end" '
+                f'font-family="Inter,sans-serif" font-size="10" fill="{stroke}">retry, max 2</text>'
+            )
+        else:
+            nxt = "plan_search" if name == "clarify_with_user" else "gather_postings"
+            back_y = y_of[nxt] + H / 2
+            parts.append(line(bx + 28, by + H, bx + 28, back_y, on, arrow=False))
+            parts.append(line(bx + 28, back_y, SPINE_X + SPINE_W, back_y, on))
+
+    for name, y in spine:
+        parts.append(box(name, SPINE_X, y, SPINE_W))
+    for name, y, _, _ in branches:
+        parts.append(box(name, BRANCH_X, y, BRANCH_W))
+
+    # the two decision points, marked on the spine
+    for label, y in (("clear?", 76), ("enough?", 268)):
+        parts.append(
+            f'<text x="{SPINE_X - 8}" y="{y + 19.5}" text-anchor="end" '
+            f'font-family="Inter,sans-serif" font-size="10" fill="{BLUE}">{label}</text>'
+        )
+
+    return (
+        f'<svg viewBox="0 0 548 592" width="100%" style="max-width:548px;margin:.2rem 0 .6rem" '
+        f'role="img" aria-label="The agent graph with the path this run took">'
+        f'<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" '
+        f'orient="auto"><path d="M0 1 L7 4 L0 7 z" fill="{INK}"/></marker></defs>'
+        + "".join(parts)
+        + "</svg>"
+    )
+
+
 def render_run_view() -> None:
     """What the graph actually did: the path, the decisions, the calls, the state.
 
@@ -715,29 +834,12 @@ def render_run_view() -> None:
     c2.metric("Graph time", f"{total * 1000:.0f}ms" if total < 1 else f"{total:.1f}s")
     c3.metric("Jobs API calls", len(state.get("tool_calls_made") or []))
 
-    st.markdown('<div class="sechead" style="margin-top:1.4rem">The path through the graph</div>',
+    st.markdown('<div class="sechead" style="margin-top:1.4rem">The graph, and the path this run took</div>',
                 unsafe_allow_html=True)
-    rows = []
-    for name, purpose in GRAPH_NODES:
-        times = ran.get(name)
-        if times:
-            cls = "paused" if name in ("clarify_with_user", "approve_plan") else "ran"
-            rep = f' <span class="rep">x{len(times)}</span>' if len(times) > 1 else ""
-            spent = sum(times)
-            ms = f"{spent * 1000:.0f}ms" if spent < 1 else f"{spent:.1f}s"
-        else:
-            cls, rep, ms = "skipped", "", "not taken"
-        rows.append(
-            f'<div class="gnode {cls}"><span class="dot">{"\u25cf" if times else "\u25cb"}</span>'
-            f'<span class="nm">{E(name)}{rep}</span>'
-            f'<span class="ds">{E(purpose)}</span>'
-            f'<span class="ms">{ms}</span></div>'
-        )
-    st.markdown("".join(rows), unsafe_allow_html=True)
+    st.markdown(graph_svg(ran), unsafe_allow_html=True)
     st.markdown(
-        '<p class="foot">Greyed nodes exist in the graph but this run did not route '
-        'through them. A node marked x N was fanned out by the Send API and ran that '
-        'many times in parallel.</p>',
+        '<p class="foot">Solid is executed, dashed is declared but not routed through. '
+        'Blue nodes call interrupt().</p>',
         unsafe_allow_html=True,
     )
 
@@ -857,9 +959,9 @@ with tab_brief:
             <div class="vl">Hiring outlook</div>
             <div class="v {VCLASS.get(brief.hiring_outlook.verdict, '')}">
               {E(brief.hiring_outlook.verdict)}</div>
+            <p class="vwhy">{E(brief.hiring_outlook.reason)}</p>
           </div>
         </div>
-        <p class="vreason">{E(brief.hiring_outlook.reason)}</p>
         <p class="summary">{E(brief.summary)}</p>""",
         unsafe_allow_html=True,
     )
@@ -904,7 +1006,13 @@ with tab_brief:
             f'<span class="v">{E(", ".join(rec.lead_skills))}</span></div>'
         )
     st.markdown("".join(rec_rows), unsafe_allow_html=True)
+    seen_notes: list[str] = []
     for note in rec.notes:
+        # The model often restates the computed caveat; show it once.
+        if any(note[:40].lower() in prev.lower() or prev[:40].lower() in note.lower()
+               for prev in seen_notes):
+            continue
+        seen_notes.append(note)
         st.markdown(f'<p class="foot">{E(note)}</p>', unsafe_allow_html=True)
 
     # --- evidence -------------------------------------------------------------
@@ -983,8 +1091,6 @@ with tab_brief:
     rn = brief.run_notes
     st.markdown('<div class="sechead" style="margin-top:2rem">How this was produced</div>',
                 unsafe_allow_html=True)
-    st.caption("The full graph trace, routing decisions and API calls are in the "
-               "**How it ran** tab above.")
 
     if rn.questions_asked:
         with st.expander(f"Questions the agent asked ({len(rn.questions_asked)})", expanded=False):
