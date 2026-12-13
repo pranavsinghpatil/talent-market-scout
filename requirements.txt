@@ -1,0 +1,22 @@
+# --- core agent framework (required by the assessment) ---
+langgraph>=0.2.60
+langchain>=0.3.14
+langchain-core>=0.3.29
+
+# --- model providers (install the one you use; all are cheap to keep) ---
+langchain-google-genai>=2.0.8      # default: Gemini free tier
+langchain-anthropic>=0.3.3         # optional
+langchain-openai>=0.3.0            # optional
+
+# --- data / IO ---
+pydantic>=2.9
+httpx>=0.27
+python-dotenv>=1.0
+tenacity>=9.0
+
+# --- UI ---
+streamlit>=1.41
+
+# --- dev ---
+pytest>=8.3
+rich>=13.9

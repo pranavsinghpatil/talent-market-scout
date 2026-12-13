@@ -1,0 +1,24 @@
+# secrets
+.env
+*.key
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# local state
+.scout_store.json
+checkpoints/
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
+
+# the assessment brief must not be committed
+*Assessment*.pdf
