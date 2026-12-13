@@ -136,20 +136,32 @@ def search(
             salary_max = round(centre * 1.15, 2)
             salary_currency = None if rng.random() < 0.1 else currency
 
+        # A full advert body, not a snippet: the offline path should exercise the
+        # same code as a complete description. A quarter of postings are emitted
+        # as snippets on purpose, so the truncation handling is exercised too.
+        mode = rng.choice(
+            [
+                "Hybrid working, three days on site.",
+                "Fully remote within the country.",
+                "On-site role at our main office.",
+                "",
+            ]
+        )
         description = (
             f"{company} is hiring a {full_title} in {location}. "
-            f"You will work with {', '.join(skills[:3])}. "
+            f"You will join a established team and work day to day with "
+            f"{', '.join(skills[:3])}. "
             f"Requirements: {'; '.join(skills)}. "
+            f"The successful candidate will own delivery end to end, partner with "
+            f"stakeholders across the business, and help shape how we measure what we "
+            f"build. We care more about judgement than years served. "
             + ("Competitive salary. " if not disclose else "")
-            + rng.choice(
-                [
-                    "Hybrid working, three days on site.",
-                    "Fully remote within the country.",
-                    "On-site role at our main office.",
-                    "",
-                ]
-            )
+            + f"{mode} "
+            f"We review applications on a rolling basis and aim to reply within a week."
         )
+        if rng.random() < 0.25:
+            # As the real search endpoint returns it.
+            description = description[:180].rstrip() + "\u2026"
 
         postings.append(
             Posting(

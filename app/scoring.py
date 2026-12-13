@@ -19,7 +19,7 @@ import statistics
 from collections import Counter
 
 from app.config import settings
-from app.normalise import count_skills, days_since, summarise_salaries
+from app.normalise import count_skills, days_since, looks_truncated, summarise_salaries
 from app.schemas import (
     BatchFindings,
     Confidence,
@@ -67,8 +67,25 @@ def merge_batches(
         )
 
     relevant = [f for f in analysed if f.is_relevant]
-    irrelevant_count = len(analysed) - len(relevant)
+    rejected = [f for f in analysed if not f.is_relevant]
+    irrelevant_count = len(rejected)
     relevant_total = len(relevant)
+
+    # Exclusions are the biggest single risk in this pipeline, so they are
+    # reported rather than silently dropped: a reader can sanity-check the
+    # judgement instead of trusting it.
+    excluded_examples = [
+        f"{by_id[f.posting_id].title} at {by_id[f.posting_id].company or 'unknown employer'}"
+        + (f" - {f.relevance_note}" if f.relevance_note else "")
+        for f in rejected[:6]
+        if f.posting_id in by_id
+    ]
+    if irrelevant_count:
+        warnings.append(
+            f"{irrelevant_count} of {len(analysed)} postings were judged off-role and "
+            f"excluded from every figure; a sample is listed in the brief so the "
+            f"judgement can be checked."
+        )
 
     # --- employers --------------------------------------------------------
     employer_tally = Counter(
@@ -93,16 +110,44 @@ def merge_batches(
         warnings.append("No posting carried a usable date, so recency figures are omitted.")
 
     # --- skills -----------------------------------------------------------
+    # Only postings with real text can contribute skills, so only those form the
+    # denominator. Including snippet-only adverts would divide every skill by
+    # postings that never had room to mention it.
+    with_text = [f for f in relevant if not looks_truncated(by_id[f.posting_id])]
+    usable_text_total = len(with_text)
+    snippet_only = relevant_total - usable_text_total
+    if snippet_only:
+        warnings.append(
+            f"{snippet_only} of {relevant_total} relevant postings returned only a "
+            f"truncated snippet from the jobs API. Skill shares are computed over the "
+            f"{usable_text_total} postings with full text and are floors, not estimates."
+        )
     top_skills = [
         SkillCount(skill=skill, postings=n, share=share)
-        for skill, n, share in count_skills((f.skills for f in relevant), relevant_total)[:15]
+        for skill, n, share in count_skills(
+            (f.skills for f in with_text), max(usable_text_total, 1)
+        )[:15]
     ]
 
     # --- compensation ------------------------------------------------------
+    # A predicted figure is the jobs API's own estimate, not something an employer
+    # advertised. Counting it as disclosed would inflate the disclosure rate and
+    # turn the median into a model of a model -- the worst failure mode here,
+    # because a CSM quotes that band to a client.
+    predicted_ignored = sum(
+        1
+        for f in relevant
+        if f.salary_is_stated and by_id[f.posting_id].salary_is_predicted
+    )
+    if predicted_ignored:
+        warnings.append(
+            f"{predicted_ignored} posting(s) carried a jobs-API salary estimate rather "
+            f"than an employer-stated figure and were excluded from pay figures."
+        )
     salary_rows = [
         (f.salary_min, f.salary_max, f.salary_currency, f.salary_period)
         for f in relevant
-        if f.salary_is_stated
+        if f.salary_is_stated and not by_id[f.posting_id].salary_is_predicted
     ]
     # Pad with non-disclosing postings so the disclosure rate is honest.
     salary_rows += [(None, None, None, "unknown")] * (relevant_total - len(salary_rows))
@@ -113,6 +158,9 @@ def merge_batches(
         total_analysed=len(analysed),
         relevant_postings=relevant_total,
         irrelevant_postings=irrelevant_count,
+        postings_with_usable_text=usable_text_total,
+        excluded_examples=excluded_examples,
+        predicted_salaries_ignored=predicted_ignored,
         recency_days_median=recency_median,
         postings_last_7_days=last_7,
         top_employers=top_employers,
@@ -309,18 +357,35 @@ def build_insights(analysis: MergedAnalysis) -> list[dict]:
         )
 
     # 3. Skills
+    if not analysis.top_skills and analysis.relevant_postings:
+        out.append(
+            {
+                "statement": (
+                    f"No skill ranking can be given: every one of the {total} relevant "
+                    f"postings came back as a truncated snippet, with no requirements text "
+                    f"to read."
+                    if analysis.postings_with_usable_text == 0
+                    else f"No skills were named in the {total} relevant postings."
+                ),
+                "confidence": "Low",
+                "supporting_postings": 0,
+                "basis": "postings with a readable description",
+            }
+        )
     if analysis.top_skills:
         lead = analysis.top_skills[0]
         named = ", ".join(s.skill for s in analysis.top_skills[:3])
+        denom = analysis.postings_with_usable_text or total
         out.append(
             {
                 "statement": (
                     f"The most requested skills are {named}; "
-                    f"{lead.skill} appears in {lead.share:.0%} of postings ({lead.postings})."
+                    f"{lead.skill} appears in {lead.postings} of the {denom} postings "
+                    f"with a full description ({lead.share:.0%})."
                 ),
-                "confidence": volume_confidence(lead.postings, total),
+                "confidence": volume_confidence(lead.postings, denom),
                 "supporting_postings": lead.postings,
-                "basis": "per-posting skill frequency",
+                "basis": f"skill frequency across {denom} postings with full text",
             }
         )
 

@@ -88,14 +88,16 @@ Honestly, where this gets things wrong. The first two I found by running it
 against live Adzuna data rather than by reasoning about it, which is itself the
 point: both were invisible against mock data.
 
-1. **Skill frequencies understate the market, and I cannot fix it from this
-   source.** Adzuna's search endpoint returns a truncated description — a couple
-   of hundred characters ending in an ellipsis — not the full advert. A live run
-   over 37 Data Analyst postings in Bangalore put SQL in 11% of them. For that
-   role the true figure is far higher; the extractor was reading snippets. The
-   agent now detects truncation and reports it in the brief's run notes, but the
-   missing text only exists on the employer's site and scraping is out of scope,
-   so the honest position is that skill shares are floors, not estimates.
+1. **Skill frequencies understate the market, and the source cannot be fixed.**
+   Adzuna's search endpoint returns a truncated description — a couple of hundred
+   characters ending in an ellipsis — not the full advert. A live run over 37 Data
+   Analyst postings in Bangalore put SQL in 11% of them, which for that role is
+   plainly wrong: the extractor was reading snippets, and every snippet was
+   sitting in the denominator dragging the share down. Postings without a full
+   description are now excluded from the skill base and the base is printed
+   alongside the figure, which makes the number honest. It does not make it
+   complete: the missing text exists only on the employer's site and scraping is
+   out of scope, so skill shares are floors.
 2. **Relevance is the single point of failure.** One LLM judgement per posting
    sets `is_relevant`, and every figure is a count over those judgements. The
    first live run rejected 72 of 109 postings, because the analyser was judging
@@ -114,19 +116,26 @@ point: both were invisible against mock data.
    and high concentration is the opposite. Those are now reported as caveats
    rather than scored. The deeper issue remains: this pipeline measures demand
    and has no candidate-side data, so a supply-side verdict is an inference.
-4. **Advertised pay is not market pay, and the brief cannot correct for it.**
+4. **A jobs API that guesses pay is a trap I nearly fell into.** Adzuna returns
+   `salary_min` and `salary_max` with a `salary_is_predicted` flag — its own
+   estimate when the employer published nothing. Treating those as disclosed
+   would have inflated the disclosure rate and turned the median into a model of
+   a model, which is the worst failure available here because a CSM quotes that
+   band to a client. Predicted figures are now filtered in Python rather than
+   left to the prompt, and the count of exclusions is reported.
+5. **Advertised pay is not market pay, and the brief cannot correct for it.**
    The median is the midpoint of advertised bands from the minority who publish
    them. Publishers skew larger, more process-driven and more junior-heavy. The
    disclosure rate is reported so a reader can discount it, but a CSM quoting the
    band to a client is quoting a biased sample.
-5. **One jobs source.** Adzuna's coverage varies by country and city. A thin
+6. **One jobs source.** Adzuna's coverage varies by country and city. A thin
    result might be a thin market or thin coverage, and the agent cannot
    distinguish them.
-6. **Skill merging is a dictionary, not understanding.** An unseen variant
+7. **Skill merging is a dictionary, not understanding.** An unseen variant
    becomes its own entry and splits a count.
-7. **Annualisation assumes 2080 hours** — wrong for contract and shift roles.
-8. **In-memory checkpointing** loses an in-flight pause on restart.
-9. **The confidence thresholds are my judgement, not calibrated.** 25 postings
+8. **Annualisation assumes 2080 hours** — wrong for contract and shift roles.
+9. **In-memory checkpointing** loses an in-flight pause on restart.
+10. **The confidence thresholds are my judgement, not calibrated.** 25 postings
    and 50% share for "High" is defensible, but I have no ground truth saying a
    High-tagged insight is right more often than a Medium-tagged one.
 
@@ -134,9 +143,10 @@ point: both were invisible against mock data.
 
 With more time, in the order I would actually do it:
 
-1. **Make relevance auditable.** Have the brief carry the postings it excluded
-   and why, so a CSM can spot-check. Then measure it: hand-label a few hundred
-   postings and track precision and recall per role type, instead of trusting it.
+1. **Measure relevance instead of trusting it.** The brief now prints a sample
+   of exclusions with reasons, which lets a CSM spot-check. The next step is
+   measurement: hand-label a few hundred postings and track precision and recall
+   per role type, so the weakest link in the pipeline has a number against it.
 2. **Second source and reconciliation.** Add a second jobs API and report where
    the two disagree. That turns "thin market or thin coverage?" from an
    unanswerable question into a visible signal.

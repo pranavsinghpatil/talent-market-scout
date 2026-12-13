@@ -54,6 +54,10 @@ class Settings:
 
     # --- structured-output reliability ------------------------------------
     structured_output_attempts: int = 2  # per model, before falling back
+    # Rate limits get their own budget: they are a scheduling problem, not a bad
+    # response, so waiting them out must not consume a malformed-output attempt.
+    rate_limit_max_waits: int = 4
+    rate_limit_base_delay_s: float = 2.0
 
     # --- confidence thresholds -------------------------------------------
     # An insight is only as trustworthy as the number of postings behind it.

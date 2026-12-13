@@ -219,7 +219,15 @@ class BatchFindings(BaseModel):
 class SkillCount(BaseModel):
     skill: str
     postings: int
-    share: float  # of relevant postings
+    share: float
+    """Share of postings whose description was long enough to read skills from.
+
+    Deliberately NOT a share of all relevant postings. Adzuna's search endpoint
+    returns a truncated snippet for many adverts, and counting those in the
+    denominator silently divides every skill by postings that never had the text
+    to mention it -- which is how a live run reported SQL in 11% of Data Analyst
+    adverts. The denominator is reported alongside so the figure is readable.
+    """
 
 
 class EmployerCount(BaseModel):
@@ -243,6 +251,12 @@ class MergedAnalysis(BaseModel):
     total_analysed: int
     relevant_postings: int
     irrelevant_postings: int
+    postings_with_usable_text: int = 0
+    """Relevant postings whose description was not a truncated snippet."""
+    excluded_examples: list[str] = Field(default_factory=list)
+    """A sample of rejected postings with the reason, so exclusions are auditable."""
+    predicted_salaries_ignored: int = 0
+    """Postings where the jobs API estimated pay rather than the employer stating it."""
     recency_days_median: float | None = None
     postings_last_7_days: int = 0
     top_employers: list[EmployerCount] = Field(default_factory=list)
@@ -291,6 +305,7 @@ class RunNotes(BaseModel):
     broadened: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     data_quality_warnings: list[str] = Field(default_factory=list)
+    excluded_examples: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
 
 

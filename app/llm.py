@@ -18,6 +18,9 @@ Two things matter here:
 from __future__ import annotations
 
 import logging
+import random
+import re
+import time
 from functools import lru_cache
 from typing import TypeVar
 
@@ -36,6 +39,20 @@ TModel = TypeVar("TModel", bound=BaseModel)
 
 class StructuredOutputError(RuntimeError):
     """Raised when every model and attempt failed to produce valid output."""
+
+
+# A rate limit is not a malformed response and must not be retried immediately.
+# The Send fan-out issues several analysis calls at once, so on a free tier the
+# second and third can be refused purely for arriving together -- retrying them
+# without a pause just burns the remaining attempts.
+_RATE_LIMIT_PATTERN = re.compile(
+    r"429|rate.?limit|resource.?exhausted|quota|too many requests|overloaded",
+    re.IGNORECASE,
+)
+
+
+def _is_rate_limit(exc: Exception) -> bool:
+    return bool(_RATE_LIMIT_PATTERN.search(str(exc)))
 
 
 def using_stub() -> bool:
@@ -82,7 +99,10 @@ def structured_call(
 
     last_error: Exception | None = None
     for model_id, tries in attempts:
-        for attempt in range(1, tries + 1):
+        attempt = 0
+        rate_limit_waits = 0
+        while attempt < tries:
+            attempt += 1
             try:
                 model = get_model(model_id).with_structured_output(schema)
                 result = model.invoke(messages)
@@ -92,13 +112,22 @@ def structured_call(
                 return schema.model_validate(result)
             except Exception as exc:  # noqa: BLE001 - we genuinely want everything
                 last_error = exc
+                if _is_rate_limit(exc) and rate_limit_waits < settings.rate_limit_max_waits:
+                    # Wait and retry without consuming a malformed-output attempt.
+                    delay = settings.rate_limit_base_delay_s * (2**rate_limit_waits)
+                    delay += random.uniform(0, delay * 0.25)  # jitter, so parallel
+                    rate_limit_waits += 1                     # batches don't resync
+                    attempt -= 1
+                    log.warning(
+                        "rate limited (model=%s schema=%s); waiting %.1fs (%s/%s)",
+                        model_id, schema.__name__, delay,
+                        rate_limit_waits, settings.rate_limit_max_waits,
+                    )
+                    time.sleep(delay)
+                    continue
                 log.warning(
                     "structured_output failed (model=%s attempt=%s/%s schema=%s): %s",
-                    model_id,
-                    attempt,
-                    tries,
-                    schema.__name__,
-                    exc,
+                    model_id, attempt, tries, schema.__name__, exc,
                 )
     raise StructuredOutputError(
         f"Could not get valid {schema.__name__} from any model. Last error: {last_error}"

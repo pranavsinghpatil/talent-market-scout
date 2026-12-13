@@ -8,6 +8,7 @@ from app.schemas import (
     Posting,
     PostingFacts,
     SalarySummary,
+    SkillCount,
 )
 from app.scoring import (
     build_insights,
@@ -64,6 +65,7 @@ def _analysis(**kwargs) -> MergedAnalysis:
         irrelevant_postings=0,
         postings_last_7_days=5,
         distinct_employers=12,
+        postings_with_usable_text=100,
         employer_concentration=0.10,
         salary=SalarySummary(disclosed_postings=50, disclosure_rate=0.50, median=900_000),
     )
@@ -163,8 +165,10 @@ def test_band_comes_from_the_middle_fifty_percent() -> None:
 
 
 def _posting(pid: str, company: str = "Acme", title: str = "Data Analyst") -> Posting:
+    # Description long enough not to be treated as a truncated snippet.
     return Posting(
-        id=pid, title=title, company=company, location="Bangalore", created="2026-12-01"
+        id=pid, title=title, company=company, location="Bangalore",
+        created="2026-12-01", description="Full advert body. " * 30,
     )
 
 
@@ -257,3 +261,96 @@ def test_every_insight_carries_a_support_count() -> None:
         assert isinstance(insight["supporting_postings"], int)
         assert insight["confidence"] in {"High", "Medium", "Low"}
         assert insight["basis"]
+
+
+# --- source-text quality and auditable exclusions ---------------------------
+
+
+def _long(pid: str, company: str = "Acme", title: str = "Data Analyst") -> Posting:
+    """A posting with a full advert body."""
+    return Posting(
+        id=pid, title=title, company=company, location="Bangalore",
+        created="2026-12-01", description="x" * 900,
+    )
+
+
+def _snippet(pid: str, company: str = "Acme", title: str = "Data Analyst") -> Posting:
+    """A posting as Adzuna's search endpoint actually returns it."""
+    return Posting(
+        id=pid, title=title, company=company, location="Bangalore",
+        created="2026-12-01", description="We are looking for a Data Analyst to join…",
+    )
+
+
+def test_skill_share_excludes_snippet_only_postings_from_the_denominator() -> None:
+    """The regression: SQL showed as 11% because 26 of 37 adverts had no text.
+
+    A posting that was never given room to mention a skill must not count
+    against that skill's share.
+    """
+    postings = [_long("a"), _long("b", title="Data Analyst B")] + [
+        _snippet(str(i), title=f"Data Analyst {i}") for i in range(10)
+    ]
+    facts = [_facts("a", skills=["SQL"]), _facts("b", skills=["SQL"])] + [
+        _facts(str(i), skills=[]) for i in range(10)
+    ]
+    analysis, warnings = merge_batches([BatchFindings(facts=facts)], postings)
+
+    assert analysis.relevant_postings == 12
+    assert analysis.postings_with_usable_text == 2
+    sql = next(s for s in analysis.top_skills if s.skill == "SQL")
+    assert sql.postings == 2
+    assert sql.share == 1.0, "2 of the 2 readable postings, not 2 of 12"
+    assert any("truncated snippet" in w for w in warnings)
+
+
+def test_predicted_salaries_are_not_counted_as_disclosed() -> None:
+    """An API estimate is not an employer's advertised figure."""
+    real = _long("real")
+    guess = _long("guess", title="Data Analyst G").model_copy(
+        update={"salary_is_predicted": True}
+    )
+    facts = [
+        PostingFacts(posting_id="real", is_relevant=True, salary_is_stated=True,
+                     salary_min=900_000, salary_max=1_100_000,
+                     salary_currency="INR", salary_period="year"),
+        PostingFacts(posting_id="guess", is_relevant=True, salary_is_stated=True,
+                     salary_min=5_000_000, salary_max=6_000_000,
+                     salary_currency="INR", salary_period="year"),
+    ]
+    analysis, warnings = merge_batches([BatchFindings(facts=facts)], [real, guess])
+
+    assert analysis.salary.disclosed_postings == 1
+    assert analysis.predicted_salaries_ignored == 1
+    assert analysis.salary.median == 1_000_000, "the estimate must not move the median"
+    assert any("salary estimate" in w for w in warnings)
+
+
+def test_exclusions_are_reported_so_the_judgement_can_be_checked() -> None:
+    keep = _long("keep")
+    drop = _long("drop", company="DataCo", title="Data Entry Operator")
+    facts = [
+        _facts("keep"),
+        PostingFacts(posting_id="drop", is_relevant=False,
+                     relevance_note="data entry, not analysis"),
+    ]
+    analysis, warnings = merge_batches([BatchFindings(facts=facts)], [keep, drop])
+
+    assert analysis.irrelevant_postings == 1
+    assert len(analysis.excluded_examples) == 1
+    sample = analysis.excluded_examples[0]
+    assert "Data Entry Operator" in sample and "DataCo" in sample
+    assert "data entry, not analysis" in sample
+    assert any("judged off-role" in w for w in warnings)
+
+
+def test_skill_insight_names_its_denominator() -> None:
+    """A share is meaningless without the base it was computed over."""
+    analysis = _analysis(
+        relevant_postings=37,
+        postings_with_usable_text=11,
+        top_skills=[SkillCount(skill="SQL", postings=4, share=4 / 11)],
+    )
+    skills = [i for i in build_insights(analysis) if "skills" in i["statement"]]
+    assert skills, "a brief must say something about skills"
+    assert "11 postings with a full description" in skills[0]["statement"]

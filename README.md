@@ -71,7 +71,7 @@ JOBS_PROVIDER=mock
 ```bash
 python cli.py "Data Analyst, Bangalore"      # runs straight through
 python cli.py "Engineer, Texas"              # pauses and asks you two questions
-pytest -q                                     # 60 tests, no network needed
+pytest -q                                     # 65 tests, no network needed
 ```
 
 `stub:offline` is a regex-based [test double](app/stub_llm.py), not an LLM. It
@@ -209,7 +209,7 @@ Set by [`volume_confidence`](app/scoring.py) and
 
 | Tag | Count-based insights | Pay insights |
 |---|---|---|
-| **High** | ≥ 25 postings **and** ≥ 50% of relevant postings | ≥ 20 postings disclose pay **and** ≥ 35% disclosure rate |
+| **High** | ≥ 25 postings **and** ≥ 50% of the relevant base | ≥ 20 postings disclose pay **and** ≥ 35% disclosure rate |
 | **Medium** | ≥ 10 postings **and** ≥ 25% | ≥ 8 postings disclose pay |
 | **Low** | anything less | anything less |
 
@@ -221,6 +221,20 @@ are worthless if four of them state a salary.
 If fewer than 8 postings disclose pay, **no salary band is recommended at all**
 and the brief says why. Quoting a band off three postings is the most damaging
 thing this agent could do to a CSM's credibility.
+
+### Three denominators, stated explicitly
+
+A share is meaningless without the base it was computed over, and the three
+bases here are genuinely different:
+
+| Measure | Denominator | Why |
+|---|---|---|
+| Demand, employers, work mode | relevant postings | Every relevant posting has a title and an employer |
+| **Skills** | relevant postings **with a full description** | Adzuna returns a truncated snippet for many adverts. A posting with no body text was never given room to name a skill, so counting it divides every skill by postings that could not have mentioned it. A live run reported SQL in 11% of Data Analyst adverts before this was fixed. |
+| **Pay** | relevant postings, with API *estimates* excluded | Adzuna predicts a salary when the employer states none. Counting an estimate as disclosed inflates the rate and makes the median a model of a model. |
+
+Where the skill denominator is zero — every advert came back as a snippet — the
+brief says so as an insight rather than quietly omitting the skills section.
 
 ### Hiring outlook
 
@@ -263,6 +277,10 @@ from demand alone.
 | API rate limit / timeout / 5xx | Exponential backoff, 4 attempts. A failure returns a structured error to the model rather than raising, so it can try a different title. |
 | LLM returns malformed output | Two attempts on the primary model, then a fallback model, then a graceful degrade per node. |
 | A batch fails entirely | Skipped, not fatal. `merge_findings` reports exactly how many postings were lost. |
+| LLM rate limit | Backed off with jitter on a budget of its own, so waiting one out never consumes a malformed-output retry. The `Send` fan-out issues several calls at once, so on a free tier the second and third can be refused purely for arriving together. |
+| Jobs API returns a truncated description | Detected, reported in run notes, and excluded from the skill denominator rather than silently deflating every skill share. |
+| Jobs API predicts a salary the employer never stated | Excluded from pay figures and counted in run notes. |
+| Postings rejected as off-role | A sample is printed in the brief with the reason, so the judgement can be checked instead of trusted. |
 | Model hallucinates a posting id | Facts for unknown ids are discarded so phantom postings cannot inflate counts. |
 
 ---
@@ -336,7 +354,7 @@ For a real deployment, swap in `SqliteSaver` or `PostgresSaver`.
 pytest -q
 ```
 
-60 tests, no network and no keys required. They cover skill-variant merging,
+65 tests, no network and no keys required. They cover skill-variant merging,
 salary annualisation and the implausible-figure guard, confidence thresholds in
 both directions, outlook scoring, the de-duplication reducer, both routing
 functions, and five full graph runs including pause-and-resume, a vague answer,
@@ -349,20 +367,20 @@ thread isolation and the retry budget.
 Written out properly in [`docs/writeup.md`](docs/writeup.md). The short version:
 
 - **Adzuna's search endpoint returns a truncated description, not the full
-  advert** — typically a couple of hundred characters ending in an ellipsis. Skill
-  extraction therefore reads a snippet, and skill frequencies **understate the real
-  market**: a live run over 37 Data Analyst postings in Bangalore found SQL in only
-  11% of them, which is not credible for that role. The agent detects truncation
-  and says so in the brief's run notes, but it cannot recover the missing text —
-  the full advert is only on the employer's site, and the assessment forbids
-  scraping. Treat the skill ranking as directional and the share figures as floors.
+  advert** — typically a couple of hundred characters ending in an ellipsis.
+  Skill extraction therefore reads a snippet for many postings. The agent
+  detects truncation, excludes those postings from the skill denominator and
+  reports the base it used, so the shares are honest — but it cannot recover the
+  missing text, because the full advert is only on the employer's site and the
+  assessment forbids scraping. Treat skill shares as floors, not estimates.
 - **Relevance is the weak link.** A single LLM judgement per posting decides
   `is_relevant`, and everything downstream is a count over those judgements. A
   systematic misjudgement on an ambiguous title silently skews every figure. An
   earlier version rejected two thirds of a market because the analyser was judging
   postings against the literal requested title while the planner was deliberately
   searching adjacent titles; relevance is now judged against the plan's own title
-  variants. There is still no second opinion and no human review of exclusions.
+  variants, and the brief prints a sample of exclusions with reasons. There is
+  still no second opinion, and nobody reviews the exclusions it does not sample.
 - **Advertised pay is not market pay.** It is the midpoint of advertised bands
   from the minority of employers who publish them, which skews toward larger and
   more junior-heavy employers. The brief reports the disclosure rate so the
@@ -395,7 +413,7 @@ app/
 ui/streamlit_app.py  web UI that handles the pause
 cli.py               command-line runner
 scripts/             sample generation
-tests/               60 tests
+tests/               65 tests
 samples/             two required sample runs, plus a retry-loop run
 docs/                write-up and demo notes
 ```

@@ -90,6 +90,11 @@ def brief_to_markdown(brief: MarketBrief) -> str:
         lines.append(f"- Relevant postings: **{a.relevant_postings}** of {a.total_analysed} analysed")
         if a.irrelevant_postings:
             lines.append(f"- Rejected as off-role: {a.irrelevant_postings}")
+        if a.postings_with_usable_text < a.relevant_postings:
+            lines.append(
+                f"- With a full description (not a snippet): "
+                f"{a.postings_with_usable_text} of {a.relevant_postings}"
+            )
         if a.recency_days_median is not None:
             lines.append(
                 f"- Median posting age: {a.recency_days_median:.0f} days "
@@ -116,6 +121,11 @@ def brief_to_markdown(brief: MarketBrief) -> str:
             f"- Disclosure: {s.disclosed_postings} of {a.relevant_postings} postings "
             f"({s.disclosure_rate:.0%})"
         )
+        if a.predicted_salaries_ignored:
+            lines.append(
+                f"- Excluded {a.predicted_salaries_ignored} jobs-API salary estimate(s): "
+                f"only employer-stated pay is counted"
+            )
         for note in s.normalisation_notes:
             lines.append(f"- _{note}_")
         lines.append("")
@@ -128,7 +138,11 @@ def brief_to_markdown(brief: MarketBrief) -> str:
             for skill in a.top_skills[:12]:
                 lines.append(f"| {skill.skill} | {skill.postings} | {skill.share:.0%} |")
             lines.append("")
-            lines.append("<sub>Counted once per posting; spelling variants merged.</sub>")
+            lines.append(
+                f"<sub>Counted once per posting, over the "
+                f"{a.postings_with_usable_text or a.relevant_postings} postings with a full "
+                f"description; spelling variants merged. Shares are floors, not estimates.</sub>"
+            )
             lines.append("")
 
         if a.seniority_mix or a.work_mode_mix:
@@ -173,6 +187,13 @@ def brief_to_markdown(brief: MarketBrief) -> str:
         lines.append(f"- Assumption: {item}")
     for item in rn.data_quality_warnings:
         lines.append(f"- Data quality: {item}")
+    if rn.excluded_examples:
+        lines.append("")
+        lines.append("**Sample of postings excluded as off-role**")
+        lines.append("")
+        for item in rn.excluded_examples:
+            lines.append(f"- {item}")
+        lines.append("")
     for item in rn.errors:
         lines.append(f"- Error handled: {item}")
     lines.append("")

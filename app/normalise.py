@@ -19,7 +19,26 @@ from datetime import date, datetime
 from typing import Iterable
 
 from app.config import settings
-from app.schemas import SalaryPeriod, SalarySummary
+from app.schemas import Posting, SalaryPeriod, SalarySummary
+
+# ---------------------------------------------------------------------------
+# Source-text quality
+# ---------------------------------------------------------------------------
+
+# Adzuna's search endpoint returns a snippet, not the full advert, and marks it
+# with a trailing ellipsis. That marker is the reliable signal; the length floor
+# is a backstop for sources that truncate silently. This matters because a
+# posting with no body text cannot name a skill, so it must not sit in the
+# denominator of a skill share.
+TRUNCATED_DESCRIPTION_CHARS = 200
+
+
+def looks_truncated(posting: Posting) -> bool:
+    """True when a posting's description is a snippet rather than the full advert."""
+    text = (posting.description or "").rstrip()
+    if text.endswith(("\u2026", "...")):
+        return True
+    return len(text) < TRUNCATED_DESCRIPTION_CHARS
 
 # ---------------------------------------------------------------------------
 # Skills

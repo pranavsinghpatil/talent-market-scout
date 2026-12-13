@@ -160,3 +160,20 @@ def test_days_since_parses_common_formats() -> None:
 
 def test_future_dates_clamp_to_zero() -> None:
     assert days_since("2030-01-01", date(2026, 1, 1)) == 0
+
+
+# --- source-text quality ----------------------------------------------------
+
+
+def test_snippet_descriptions_are_recognised_as_truncated() -> None:
+    from app.normalise import looks_truncated
+    from app.schemas import Posting
+
+    def p(desc: str) -> Posting:
+        return Posting(id="x", title="Data Analyst", description=desc)
+
+    assert looks_truncated(p(""))
+    assert looks_truncated(p("Short blurb."))
+    assert looks_truncated(p("We are hiring a Data Analyst to join our team…"))
+    assert looks_truncated(p("Long enough body text " * 20 + "..."))
+    assert not looks_truncated(p("x" * 400))

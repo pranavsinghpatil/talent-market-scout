@@ -52,8 +52,20 @@ Hard rules:
 
 
 def _data_quality_warnings(state: ScoutState) -> list[str]:
+    """Collect data-quality notes, de-duplicated.
+
+    Per-batch notes repeat the same sentence N times, which buries the one-off
+    warnings that actually need reading.
+    """
     prefix = "data quality: "
-    return [line[len(prefix) :] for line in (state.get("run_log") or []) if line.startswith(prefix)]
+    seen: list[str] = []
+    for line in state.get("run_log") or []:
+        if not line.startswith(prefix):
+            continue
+        note = line[len(prefix) :]
+        if note not in seen:
+            seen.append(note)
+    return seen
 
 
 def write_brief(state: ScoutState) -> dict:
@@ -181,7 +193,12 @@ def write_brief(state: ScoutState) -> dict:
         insights=insights,
         recommendations=recommendations,
         hiring_outlook=outlook,
-        run_notes=_run_notes(state, analysis.total_fetched, analysis.total_analysed),
+        run_notes=_run_notes(
+            state,
+            analysis.total_fetched,
+            analysis.total_analysed,
+            analysis.excluded_examples,
+        ),
         analysis=analysis,
     )
 
@@ -208,7 +225,9 @@ def write_brief(state: ScoutState) -> dict:
     }
 
 
-def _run_notes(state: ScoutState, fetched: int, analysed: int) -> RunNotes:
+def _run_notes(
+    state: ScoutState, fetched: int, analysed: int, excluded: list[str] | None = None
+) -> RunNotes:
     questions = [q.question for q in (state.get("clarifying_questions") or [])]
     answers_map = state.get("clarification_answers") or {}
     answers = [f"{k}: {v}" for k, v in answers_map.items()]
@@ -221,5 +240,6 @@ def _run_notes(state: ScoutState, fetched: int, analysed: int) -> RunNotes:
         broadened=list(state.get("broaden_history") or []),
         assumptions=list(dict.fromkeys(state.get("assumptions") or [])),
         data_quality_warnings=_data_quality_warnings(state),
+        excluded_examples=list(excluded or []),
         errors=list(dict.fromkeys(state.get("errors") or [])),
     )

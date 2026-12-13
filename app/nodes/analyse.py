@@ -23,6 +23,7 @@ from langgraph.types import Send
 
 from app.config import settings
 from app.llm import StructuredOutputError, structured_call
+from app.normalise import looks_truncated
 from app.scoring import merge_batches
 from app.schemas import BatchFindings, Posting
 from app.state import BatchState, ScoutState
@@ -58,17 +59,6 @@ For each posting, return one PostingFacts object. Rules:
 
 Do not count anything. Do not compute averages. Do not summarise the market.
 """
-
-
-# Adzuna's search endpoint returns a snippet, not the full advert: typically a
-# couple of hundred characters ending in an ellipsis. Anything at or under this
-# length is treated as truncated for reporting purposes.
-TRUNCATED_DESCRIPTION_CHARS = 260
-
-
-def _looks_truncated(posting: Posting) -> bool:
-    text = (posting.description or "").rstrip()
-    return len(text) <= TRUNCATED_DESCRIPTION_CHARS or text.endswith(("\u2026", "..."))
 
 
 def _render_posting(posting: Posting) -> str:
@@ -162,7 +152,7 @@ def analyse_batch(state: BatchState) -> dict:
     kept = [f for f in findings.facts if f.posting_id in valid_ids]
     dropped = len(findings.facts) - len(kept)
     notes = list(findings.notes)
-    truncated = sum(1 for p in postings if _looks_truncated(p))
+    truncated = sum(1 for p in postings if looks_truncated(p))
     if truncated:
         notes.append(
             f"Batch {index + 1}/{total}: {truncated} of {len(postings)} postings had a "
