@@ -12,6 +12,7 @@ from app.schemas import (
 from app.scoring import (
     build_insights,
     hiring_outlook,
+    outlook_caveats,
     merge_batches,
     recommended_band,
     salary_confidence,
@@ -62,6 +63,7 @@ def _analysis(**kwargs) -> MergedAnalysis:
         relevant_postings=100,
         irrelevant_postings=0,
         postings_last_7_days=5,
+        distinct_employers=12,
         employer_concentration=0.10,
         salary=SalarySummary(disclosed_postings=50, disclosure_rate=0.50, median=900_000),
     )
@@ -69,9 +71,39 @@ def _analysis(**kwargs) -> MergedAnalysis:
     return MergedAnalysis(**defaults)
 
 
-def test_deep_balanced_market_is_favourable() -> None:
-    verdict, _ = hiring_outlook(_analysis(relevant_postings=150))
+def test_deep_market_with_many_employers_is_competitive() -> None:
+    """The brief defines Competitive as many employers chasing one profile."""
+    verdict, signals = hiring_outlook(_analysis(relevant_postings=150))
+    assert verdict == "Competitive"
+    assert any("deep market" in s for s in signals)
+
+
+def test_moderate_market_with_few_employers_is_favourable() -> None:
+    verdict, _ = hiring_outlook(_analysis(relevant_postings=40, distinct_employers=4))
     assert verdict == "Favourable"
+
+
+def test_opaque_pay_alone_does_not_make_a_market_hard_to_fill() -> None:
+    """The regression this guards: Data Analyst / Bangalore came back "Hard to
+    fill" purely because Indian adverts rarely publish salaries."""
+    analysis = _analysis(
+        relevant_postings=37,
+        distinct_employers=25,
+        postings_last_7_days=15,
+        salary=SalarySummary(disclosed_postings=3, disclosure_rate=0.08, median=1_600_000),
+    )
+    verdict, _ = hiring_outlook(analysis)
+    assert verdict == "Competitive"
+    # ...but it must still be reported next to the verdict.
+    assert any("disclose pay" in c for c in outlook_caveats(analysis))
+
+
+def test_heavy_reposting_in_a_shallow_market_is_hard_to_fill() -> None:
+    verdict, signals = hiring_outlook(
+        _analysis(relevant_postings=30, postings_last_7_days=20, distinct_employers=3)
+    )
+    assert verdict == "Hard to fill"
+    assert any("reposted" in s for s in signals)
 
 
 def test_thin_market_with_opaque_pay_is_hard_to_fill() -> None:
@@ -85,10 +117,13 @@ def test_thin_market_with_opaque_pay_is_hard_to_fill() -> None:
     assert any("only 6 relevant postings" in s for s in signals)
 
 
-def test_single_dominant_employer_makes_it_competitive() -> None:
-    verdict, signals = hiring_outlook(_analysis(employer_concentration=0.55))
-    assert verdict == "Competitive"
-    assert any("one employer accounts for" in s for s in signals)
+def test_employer_concentration_is_reported_but_does_not_set_the_verdict() -> None:
+    """One dominant employer means fewer rivals, not more, so it is a caveat."""
+    analysis = _analysis(employer_concentration=0.55, distinct_employers=3)
+    verdict, signals = hiring_outlook(analysis)
+    assert verdict == "Favourable"
+    assert not any("one employer accounts for" in s for s in signals)
+    assert any("one employer accounts for" in c for c in outlook_caveats(analysis))
 
 
 def test_outlook_is_always_exactly_one_of_three() -> None:
@@ -97,6 +132,7 @@ def test_outlook_is_always_exactly_one_of_three() -> None:
         _analysis(relevant_postings=1),
         _analysis(relevant_postings=500, postings_last_7_days=400),
         _analysis(salary=SalarySummary(disclosed_postings=0, disclosure_rate=0.0)),
+        _analysis(relevant_postings=0, distinct_employers=0),
     ]
     for analysis in cases:
         verdict, _ = hiring_outlook(analysis)
@@ -174,6 +210,16 @@ def test_merge_handles_zero_postings_without_crashing() -> None:
     assert analysis.salary.median is None
     verdict, _ = hiring_outlook(analysis)
     assert verdict == "Hard to fill"
+
+
+def test_merge_counts_distinct_employers() -> None:
+    postings = [
+        _posting(str(i), company=c, title=f"Data Analyst {i}")
+        for i, c in enumerate(["A", "A", "B", "C", "C", "C"])
+    ]
+    batches = [BatchFindings(facts=[_facts(p.id) for p in postings])]
+    analysis, _ = merge_batches(batches, postings)
+    assert analysis.distinct_employers == 3
 
 
 def test_employer_concentration() -> None:

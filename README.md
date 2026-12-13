@@ -71,7 +71,7 @@ JOBS_PROVIDER=mock
 ```bash
 python cli.py "Data Analyst, Bangalore"      # runs straight through
 python cli.py "Engineer, Texas"              # pauses and asks you two questions
-pytest -q                                     # 56 tests, no network needed
+pytest -q                                     # 60 tests, no network needed
 ```
 
 `stub:offline` is a regex-based [test double](app/stub_llm.py), not an LLM. It
@@ -224,12 +224,27 @@ thing this agent could do to a CSM's credibility.
 
 ### Hiring outlook
 
-One verdict per brief, from a transparent score in
-[`hiring_outlook`](app/scoring.py). +1 "hard" for each of: a thin market, one
-employer holding over 35% of postings, a third of postings under a week old, pay
-disclosed in under 20%. −1 for a deep market spread across employers.
-score ≥ 2 → **Hard to fill**; score == 1 → **Competitive**; else **Favourable**.
-The signals that fired are reported alongside the verdict.
+One verdict per brief, from an explainable ladder in
+[`hiring_outlook`](app/scoring.py):
+
+1. Too few relevant postings to source from → **Hard to fill**
+2. Half or more of the market posted in the last week, in a market that is not
+   deep → roles are being reposted → **Hard to fill**
+3. A deep market, or demand spread across 8+ distinct employers — literally
+   "many employers chasing the same profile" → **Competitive**
+4. Otherwise → **Favourable**
+
+Pay disclosure and employer concentration are deliberately **not** scored.
+They are reported next to the verdict as caveats, because neither measures
+talent scarcity: non-disclosure is near-universal in some markets, and a single
+dominant employer means *fewer* rivals, not more. An earlier version did score
+them, and called Data Analyst in Bangalore "Hard to fill" — one of the deepest
+analyst markets in India — purely because Indian adverts rarely publish salaries.
+`tests/test_scoring.py` now pins that case.
+
+The honest caveat: this pipeline measures **demand** (postings) and has no
+candidate-side data at all, so "plenty of talent relative to demand" is inferred
+from demand alone.
 
 ---
 
@@ -321,7 +336,7 @@ For a real deployment, swap in `SqliteSaver` or `PostgresSaver`.
 pytest -q
 ```
 
-56 tests, no network and no keys required. They cover skill-variant merging,
+60 tests, no network and no keys required. They cover skill-variant merging,
 salary annualisation and the implausible-figure guard, confidence thresholds in
 both directions, outlook scoring, the de-duplication reducer, both routing
 functions, and five full graph runs including pause-and-resume, a vague answer,
@@ -333,10 +348,21 @@ thread isolation and the retry budget.
 
 Written out properly in [`docs/writeup.md`](docs/writeup.md). The short version:
 
+- **Adzuna's search endpoint returns a truncated description, not the full
+  advert** — typically a couple of hundred characters ending in an ellipsis. Skill
+  extraction therefore reads a snippet, and skill frequencies **understate the real
+  market**: a live run over 37 Data Analyst postings in Bangalore found SQL in only
+  11% of them, which is not credible for that role. The agent detects truncation
+  and says so in the brief's run notes, but it cannot recover the missing text —
+  the full advert is only on the employer's site, and the assessment forbids
+  scraping. Treat the skill ranking as directional and the share figures as floors.
 - **Relevance is the weak link.** A single LLM judgement per posting decides
   `is_relevant`, and everything downstream is a count over those judgements. A
-  systematic misjudgement on an ambiguous title silently skews every figure.
-  There is no second opinion and no human review of exclusions.
+  systematic misjudgement on an ambiguous title silently skews every figure. An
+  earlier version rejected two thirds of a market because the analyser was judging
+  postings against the literal requested title while the planner was deliberately
+  searching adjacent titles; relevance is now judged against the plan's own title
+  variants. There is still no second opinion and no human review of exclusions.
 - **Advertised pay is not market pay.** It is the midpoint of advertised bands
   from the minority of employers who publish them, which skews toward larger and
   more junior-heavy employers. The brief reports the disclosure rate so the
@@ -369,7 +395,7 @@ app/
 ui/streamlit_app.py  web UI that handles the pause
 cli.py               command-line runner
 scripts/             sample generation
-tests/               56 tests
+tests/               60 tests
 samples/             two required sample runs, plus a retry-loop run
 docs/                write-up and demo notes
 ```

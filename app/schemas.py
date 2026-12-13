@@ -246,6 +246,7 @@ class MergedAnalysis(BaseModel):
     recency_days_median: float | None = None
     postings_last_7_days: int = 0
     top_employers: list[EmployerCount] = Field(default_factory=list)
+    distinct_employers: int = 0
     employer_concentration: float = 0.0  # share held by the single largest employer
     top_skills: list[SkillCount] = Field(default_factory=list)
     salary: SalarySummary = Field(default_factory=SalarySummary)

@@ -27,7 +27,13 @@ from app.schemas import (
     Recommendations,
     RunNotes,
 )
-from app.scoring import build_insights, hiring_outlook, outlook_with_reason, recommended_band
+from app.scoring import (
+    build_insights,
+    hiring_outlook,
+    outlook_caveats,
+    outlook_with_reason,
+    recommended_band,
+)
 from app.state import ScoutState
 
 _BRIEF_SYSTEM = """You write a short talent-market brief for a customer success manager
@@ -96,6 +102,8 @@ def write_brief(state: ScoutState) -> dict:
                 f"Location: {request.location}\n"
                 f"Hiring outlook verdict (already decided, do not change it): {outlook_verdict}\n"
                 f"Signals behind that verdict: {'; '.join(outlook_signals) or 'none'}\n"
+                f"Caveats to report but NOT to treat as reasons for the verdict: "
+                f"{'; '.join(outlook_caveats(analysis)) or 'none'}\n"
                 f"Recommended salary band from data: "
                 f"{band_currency or ''} {band_low}-{band_high}\n\n"
                 f"Computed analysis:\n{analysis_payload}\n\n"

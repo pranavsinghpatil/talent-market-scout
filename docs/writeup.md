@@ -84,38 +84,51 @@ the search plan before any API calls are spent.
 
 ## Failure modes
 
-Honestly, where this gets things wrong:
+Honestly, where this gets things wrong. The first two I found by running it
+against live Adzuna data rather than by reasoning about it, which is itself the
+point: both were invisible against mock data.
 
-1. **Relevance is the single point of failure.** One LLM judgement per posting
-   sets `is_relevant`, and every figure in the brief is a count over those
-   judgements. A systematic misjudgement on an ambiguous title — "Analyst" at a
-   bank, "Engineer" in sales engineering — skews volume, skills *and* pay at
-   once, in the same direction, invisibly. There is no second opinion and no
-   human review of what was excluded. This is the first thing I would fix.
-2. **Advertised pay is not market pay, and the brief cannot correct for it.**
-   The median is the midpoint of advertised bands from the minority of employers
-   who publish them. Publishers skew larger, more process-driven and more
-   junior-heavy. The brief reports the disclosure rate so a reader can discount
-   it, but a CSM who quotes the band to a client is quoting a biased sample.
-3. **One jobs source.** Adzuna's coverage varies a lot by country and city. A
-   thin result might be a thin market or thin coverage, and the agent cannot
-   distinguish them — it reports "Hard to fill" either way, which is wrong half
-   the time in that scenario.
-4. **Skill merging is a dictionary, not understanding.** Known variants collapse
-   correctly; an unseen variant becomes its own entry and splits a count, which
-   understates both halves.
-5. **Annualisation assumes 2080 hours.** Straightforwardly wrong for contract,
-   shift and part-time roles, and the error is silent beyond a line in the run
-   notes.
-6. **The suggested job title is weakly grounded.** It comes from the model with
-   the analysis in front of it, but nothing checks that the suggested title
-   actually attracts more applicants — there is no data in the pipeline that
-   could answer that.
-7. **In-memory checkpointing** means a restart loses an in-flight pause, so the
-   deployed UI is not safe to leave a pause sitting in.
-8. **The confidence thresholds are my judgement, not calibrated.** 25 postings
-   and 50% share for "High" is a defensible guess; I have no ground truth that
-   says a High-tagged insight is right more often than a Medium-tagged one.
+1. **Skill frequencies understate the market, and I cannot fix it from this
+   source.** Adzuna's search endpoint returns a truncated description — a couple
+   of hundred characters ending in an ellipsis — not the full advert. A live run
+   over 37 Data Analyst postings in Bangalore put SQL in 11% of them. For that
+   role the true figure is far higher; the extractor was reading snippets. The
+   agent now detects truncation and reports it in the brief's run notes, but the
+   missing text only exists on the employer's site and scraping is out of scope,
+   so the honest position is that skill shares are floors, not estimates.
+2. **Relevance is the single point of failure.** One LLM judgement per posting
+   sets `is_relevant`, and every figure is a count over those judgements. The
+   first live run rejected 72 of 109 postings, because the analyser was judging
+   relevance against the literal requested title while the planner was
+   deliberately searching adjacent titles — the agent was discarding the postings
+   it had gone looking for. Relevance is now judged against the plan's own title
+   variants. But a systematic misjudgement still skews volume, skills *and* pay
+   together, in the same direction, invisibly, and nothing reviews the
+   exclusions. This is the first thing I would fix with more time.
+3. **The outlook was measuring the wrong things.** It originally scored pay
+   opacity and posting churn as signs of difficulty, and called Data Analyst in
+   Bangalore "Hard to fill". Non-disclosure is the norm in Indian adverts, so
+   that penalised a whole country; and churn in a market of reasonable size means
+   the market is active, not scarce. Employer concentration was backwards too —
+   the brief defines Competitive as "many employers chasing the same profile",
+   and high concentration is the opposite. Those are now reported as caveats
+   rather than scored. The deeper issue remains: this pipeline measures demand
+   and has no candidate-side data, so a supply-side verdict is an inference.
+4. **Advertised pay is not market pay, and the brief cannot correct for it.**
+   The median is the midpoint of advertised bands from the minority who publish
+   them. Publishers skew larger, more process-driven and more junior-heavy. The
+   disclosure rate is reported so a reader can discount it, but a CSM quoting the
+   band to a client is quoting a biased sample.
+5. **One jobs source.** Adzuna's coverage varies by country and city. A thin
+   result might be a thin market or thin coverage, and the agent cannot
+   distinguish them.
+6. **Skill merging is a dictionary, not understanding.** An unseen variant
+   becomes its own entry and splits a count.
+7. **Annualisation assumes 2080 hours** — wrong for contract and shift roles.
+8. **In-memory checkpointing** loses an in-flight pause on restart.
+9. **The confidence thresholds are my judgement, not calibrated.** 25 postings
+   and 50% share for "High" is defensible, but I have no ground truth saying a
+   High-tagged insight is right more often than a Medium-tagged one.
 
 ## What's next
 

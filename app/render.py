@@ -100,7 +100,10 @@ def brief_to_markdown(brief: MarketBrief) -> str:
         if a.top_employers:
             top = ", ".join(f"{e.employer} ({e.postings})" for e in a.top_employers[:5])
             lines.append(f"- Top hiring employers: {top}")
-            lines.append(f"- Largest employer's share of postings: {a.employer_concentration:.0%}")
+            lines.append(
+                f"- {a.distinct_employers} distinct employers; largest holds "
+                f"{a.employer_concentration:.0%} of postings"
+            )
         lines.append("")
 
         lines.append("### Compensation")

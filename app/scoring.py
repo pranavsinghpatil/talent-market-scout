@@ -78,6 +78,7 @@ def merge_batches(
     )
     employer_tally.pop("Unknown", None)
     top_employers = [EmployerCount(employer=name, postings=n) for name, n in employer_tally.most_common(8)]
+    distinct_employers = len(employer_tally)
     concentration = (
         round(employer_tally.most_common(1)[0][1] / relevant_total, 4)
         if employer_tally and relevant_total
@@ -115,6 +116,7 @@ def merge_batches(
         recency_days_median=recency_median,
         postings_last_7_days=last_7,
         top_employers=top_employers,
+        distinct_employers=distinct_employers,
         employer_concentration=concentration,
         top_skills=top_skills,
         salary=salary,
@@ -174,56 +176,88 @@ def salary_confidence(disclosed: int, disclosure_rate: float) -> Confidence:
 def hiring_outlook(analysis: MergedAnalysis) -> tuple[Outlook, list[str]]:
     """Pick exactly one outlook, and return the signals that drove it.
 
-    Scoring model (intentionally simple and explainable):
+    The assessment defines the three verdicts as:
 
-    +1 "hard" for each of:
-      * thin market            -- fewer relevant postings than the thin threshold
-      * concentrated demand    -- one employer holds a large share of postings
-      * hot churn              -- a third or more of postings are under a week old
-      * pay opacity            -- under a fifth of postings disclose pay
-    -1 "hard" for a deep market (lots of postings, demand spread across employers)
+      Favourable   plenty of talent relative to demand
+      Competitive  many employers chasing the same profile
+      Hard to fill scarce talent or high demand
 
-    score >= 2 -> Hard to fill; score == 1 -> Competitive; else Favourable.
+    An important honesty point: this pipeline measures *demand* (job postings).
+    It has no candidate-side data at all, so "plenty of talent relative to
+    demand" is inferred from demand alone. That limitation is in the write-up.
+
+    The ladder, in order:
+
+    1. Too few relevant postings to source from -> Hard to fill.
+    2. Half or more of the market posted in the last week, in a market that is
+       not deep -> roles are being reposted -> Hard to fill.
+    3. A deep market, or demand spread across many distinct employers ->
+       literally "many employers chasing the same profile" -> Competitive.
+    4. Otherwise -> Favourable.
+
+    Pay disclosure and employer concentration are deliberately NOT scored here.
+    They are reported alongside the verdict, because neither measures talent
+    scarcity: non-disclosure is near-universal in some markets, and a single
+    dominant employer means fewer rivals, not more.
     """
     signals: list[str] = []
-    score = 0
     total = analysis.relevant_postings
 
-    if total < settings.outlook_thin_market_postings:
-        score += 1
-        signals.append(f"only {total} relevant postings found")
-    elif total >= settings.outlook_deep_market_postings:
-        score -= 1
-        signals.append(f"a deep market of {total} relevant postings")
+    if total == 0:
+        return "Hard to fill", ["no relevant postings were found at all"]
 
+    churn = analysis.postings_last_7_days / total
+    deep = total >= settings.outlook_deep_market_postings
+    thin = total < settings.outlook_thin_market_postings
+
+    if thin:
+        return "Hard to fill", [
+            f"only {total} relevant postings found, too thin a market to source from reliably"
+        ]
+
+    if churn >= 0.5 and not deep:
+        return "Hard to fill", [
+            f"{analysis.postings_last_7_days} of {total} postings went live in the last "
+            f"7 days, which in a market this size suggests roles are being reposted"
+        ]
+
+    if deep:
+        signals.append(f"a deep market of {total} relevant postings")
+    if analysis.distinct_employers >= 8:
+        signals.append(f"{analysis.distinct_employers} distinct employers hiring the same profile")
+    if deep or analysis.distinct_employers >= 8:
+        return "Competitive", signals
+
+    return "Favourable", [
+        f"{total} relevant postings across {analysis.distinct_employers} employers, "
+        f"with no sign of reposting pressure"
+    ]
+
+
+def outlook_caveats(analysis: MergedAnalysis) -> list[str]:
+    """Facts reported next to the verdict that deliberately do not change it."""
+    out: list[str] = []
+    if analysis.salary.disclosure_rate < 0.20:
+        out.append(
+            f"only {analysis.salary.disclosure_rate:.0%} of postings disclose pay, so ad "
+            f"quality matters more than the band itself"
+        )
     if analysis.employer_concentration >= settings.outlook_concentrated_employer_share:
-        score += 1
-        signals.append(
+        out.append(
             f"one employer accounts for {analysis.employer_concentration:.0%} of postings"
         )
-
-    if total and analysis.postings_last_7_days / total >= 0.33:
-        score += 1
-        signals.append(
-            f"{analysis.postings_last_7_days} of {total} postings went live in the last 7 days"
-        )
-
-    if analysis.salary.disclosure_rate < 0.20:
-        score += 1
-        signals.append(f"only {analysis.salary.disclosure_rate:.0%} of postings disclose pay")
-
-    if score >= 2:
-        return "Hard to fill", signals
-    if score == 1:
-        return "Competitive", signals
-    return "Favourable", signals or ["healthy posting volume spread across multiple employers"]
+    return out
 
 
 def outlook_with_reason(analysis: MergedAnalysis, model_reason: str | None = None) -> HiringOutlook:
     """Verdict is deterministic; the one-line reason may be phrased by the LLM."""
     verdict, signals = hiring_outlook(analysis)
     fallback = "; ".join(signals[:2]) if signals else "balanced supply and demand"
-    return HiringOutlook(verdict=verdict, reason=(model_reason or fallback).strip())
+    reason = (model_reason or fallback).strip()
+    caveats = outlook_caveats(analysis)
+    if caveats:
+        reason = f"{reason.rstrip('.')}. Note: {'; '.join(caveats)}."
+    return HiringOutlook(verdict=verdict, reason=reason)
 
 
 # ---------------------------------------------------------------------------
