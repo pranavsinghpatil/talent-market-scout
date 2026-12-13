@@ -130,3 +130,10 @@ class BatchState(TypedDict):
     postings: list[Posting]
     role: str
     location: str
+    title_variants: list[str]
+    """The titles the plan deliberately searched for.
+
+    Without this the analyser rejects postings the planner went looking for:
+    a run that searches "Business Analyst" as a variant of "Data Analyst" and
+    then discards every Business Analyst posting has thrown away its own work.
+    """

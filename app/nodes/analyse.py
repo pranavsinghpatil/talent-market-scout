@@ -37,11 +37,18 @@ _ANALYSIS_SYSTEM = """You extract structured facts from job postings. You are a 
 
 For each posting, return one PostingFacts object. Rules:
 
-1. is_relevant: true only if the posting is genuinely for the requested role.
-   A "Data Entry Operator" is NOT a "Data Analyst". A "Sales Engineer" is NOT a
-   "Software Engineer". Be strict; a false positive corrupts every number downstream.
-2. skills: name only skills and tools the posting actually mentions. Short noun
-   phrases, maximum 12. Do not infer skills that are merely typical of the role.
+1. is_relevant: true if the posting is for the requested role OR for one of the
+   accepted equivalent titles you are given. Those equivalents were chosen
+   deliberately, so do not reject a posting merely for carrying one of them.
+   Reject a posting only when the actual job is a different profession:
+   a "Data Entry Operator" is NOT a "Data Analyst"; a "Sales Engineer" is NOT a
+   "Software Engineer". Judge the work described, not the job title wording.
+   A false positive corrupts every number downstream, but so does rejecting
+   two thirds of a market.
+2. skills: name only skills and tools that appear in the posting's title or text.
+   Short noun phrases, maximum 12. Do not infer skills that are merely typical of
+   the role. Many descriptions are truncated snippets; extract what is there and
+   leave the list short rather than padding it from what the role usually needs.
 3. salary_is_stated: true ONLY when the posting gives a real figure. "Competitive
    salary", "salary as per industry standards" and "negotiable" are NOT figures.
 4. salary_period: read it from the text -- "per hour", "/hr", "per month", "LPA"
@@ -51,6 +58,17 @@ For each posting, return one PostingFacts object. Rules:
 
 Do not count anything. Do not compute averages. Do not summarise the market.
 """
+
+
+# Adzuna's search endpoint returns a snippet, not the full advert: typically a
+# couple of hundred characters ending in an ellipsis. Anything at or under this
+# length is treated as truncated for reporting purposes.
+TRUNCATED_DESCRIPTION_CHARS = 260
+
+
+def _looks_truncated(posting: Posting) -> bool:
+    text = (posting.description or "").rstrip()
+    return len(text) <= TRUNCATED_DESCRIPTION_CHARS or text.endswith(("\u2026", "..."))
 
 
 def _render_posting(posting: Posting) -> str:
@@ -84,6 +102,7 @@ def fan_out_batches(state: ScoutState) -> list[Send] | str:
     request = state.get("hiring_request")
     if request is None:
         return "merge_findings"
+    plan = state.get("search_plan")
 
     size = max(settings.batch_size, 1)
     chunks = [postings[i : i + size] for i in range(0, len(postings), size)]
@@ -97,6 +116,7 @@ def fan_out_batches(state: ScoutState) -> list[Send] | str:
                 postings=chunk,
                 role=request.role,
                 location=request.location,
+                title_variants=list(plan.title_variants) if plan else [request.role],
             ),
         )
         for i, chunk in enumerate(chunks)
@@ -109,8 +129,11 @@ def analyse_batch(state: BatchState) -> dict:
     index = state["batch_index"]
     total = state["batch_total"]
 
+    variants = [v for v in (state.get("title_variants") or []) if v]
+    accepted = ", ".join(variants) if variants else state["role"]
     user_prompt = (
         f"Requested role: {state['role']}\n"
+        f"Accepted equivalent titles: {accepted}\n"
         f"Requested location: {state['location']}\n"
         f"Batch {index + 1} of {total}; {len(postings)} postings.\n\n"
         + "\n\n".join(_render_posting(p) for p in postings)
@@ -139,6 +162,13 @@ def analyse_batch(state: BatchState) -> dict:
     kept = [f for f in findings.facts if f.posting_id in valid_ids]
     dropped = len(findings.facts) - len(kept)
     notes = list(findings.notes)
+    truncated = sum(1 for p in postings if _looks_truncated(p))
+    if truncated:
+        notes.append(
+            f"Batch {index + 1}/{total}: {truncated} of {len(postings)} postings had a "
+            f"truncated description from the jobs API, so their skill lists are "
+            f"incomplete and skill frequencies understate the real market."
+        )
     if dropped:
         notes.append(f"Batch {index + 1}/{total}: dropped {dropped} fact(s) with unrecognised posting ids.")
     missing = len(valid_ids) - len(kept)
