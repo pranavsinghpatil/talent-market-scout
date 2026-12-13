@@ -20,7 +20,10 @@ A checkpointer is mandatory for all of this; see ``app/graph.py``.
 
 from __future__ import annotations
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.types import interrupt
+
+from app.credentials import from_config
 
 from app.llm import StructuredOutputError, structured_call
 from app.memory import remember
@@ -51,7 +54,7 @@ def _is_vague(answer: str) -> bool:
     return answer.strip().strip(".!?").lower() in _VAGUE_ANSWERS
 
 
-def clarify_with_user(state: ScoutState) -> dict:
+def clarify_with_user(state: ScoutState, config: RunnableConfig) -> dict:
     """Pause, ask 1-3 questions, resume with the answers folded into state."""
     questions = state.get("clarifying_questions") or []
     request = state["hiring_request"]
@@ -106,6 +109,7 @@ def clarify_with_user(state: ScoutState) -> dict:
                     f"Current request as JSON:\n{request.model_dump_json(indent=2)}\n\n"
                     f"User's answers:\n" + "\n\n".join(qa_lines)
                 ),
+                creds=from_config(config),
             )
         except StructuredOutputError as exc:
             # Keep the run alive: append the answers to the role text so the

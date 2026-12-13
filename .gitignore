@@ -1,10 +1,9 @@
 # secrets
 .env
 *.key
+.streamlit/secrets.toml
 
 # python
-wheelhouse/
-.venv-linux/
 __pycache__/
 *.py[cod]
 .venv/

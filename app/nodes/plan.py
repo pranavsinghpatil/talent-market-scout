@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from langchain_core.runnables import RunnableConfig
+
 from app.config import settings
+from app.credentials import from_config
 from app.llm import StructuredOutputError, structured_call
 from app.schemas import SearchPlan
 from app.state import ScoutState
@@ -32,7 +35,7 @@ Rules:
 """
 
 
-def plan_search(state: ScoutState) -> dict:
+def plan_search(state: ScoutState, config: RunnableConfig) -> dict:
     """Draft the search plan from the (possibly clarified) hiring request."""
     request = state["hiring_request"]
     assert request is not None
@@ -50,6 +53,7 @@ def plan_search(state: ScoutState) -> dict:
                 f"Other details: {', '.join(request.extra_details) or 'none'}\n"
                 f"Target postings: {max(settings.min_postings * 2, 60)}"
             ),
+            creds=from_config(config),
         )
     except StructuredOutputError as exc:
         # A single-variant plan is a worse plan, not a dead run.

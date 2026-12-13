@@ -17,6 +17,9 @@ true fact awkwardly.
 
 from __future__ import annotations
 
+from langchain_core.runnables import RunnableConfig
+
+from app.credentials import from_config
 from app.llm import StructuredOutputError, structured_call
 from app.memory import remember
 from app.schemas import (
@@ -71,7 +74,7 @@ def _data_quality_warnings(state: ScoutState) -> list[str]:
     return seen
 
 
-def write_brief(state: ScoutState) -> dict:
+def write_brief(state: ScoutState, config: RunnableConfig) -> dict:
     """Build the MarketBrief from deterministic analysis plus LLM wording."""
     request = state["hiring_request"]
     analysis = state.get("analysis")
@@ -127,6 +130,7 @@ def write_brief(state: ScoutState) -> dict:
                 f"every figure exactly as written here:\n"
                 f"{factual_statements}"
             ),
+            creds=from_config(config),
         )
     except StructuredOutputError:
         # Wording is a nice-to-have; the facts are not. Fall back to template

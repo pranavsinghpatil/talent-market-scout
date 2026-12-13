@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import logging
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.types import Send
+
+from app.credentials import from_config
 
 from app.config import settings
 from app.llm import StructuredOutputError, structured_call
@@ -113,7 +116,7 @@ def fan_out_batches(state: ScoutState) -> list[Send] | str:
     ]
 
 
-def analyse_batch(state: BatchState) -> dict:
+def analyse_batch(state: BatchState, config: RunnableConfig) -> dict:
     """Extract facts from one batch. Runs in parallel with its siblings."""
     postings = state["postings"]
     index = state["batch_index"]
@@ -130,7 +133,9 @@ def analyse_batch(state: BatchState) -> dict:
     )
 
     try:
-        findings = structured_call(BatchFindings, _ANALYSIS_SYSTEM, user_prompt)
+        findings = structured_call(
+            BatchFindings, _ANALYSIS_SYSTEM, user_prompt, creds=from_config(config)
+        )
     except StructuredOutputError as exc:
         log.warning("batch %s/%s failed: %s", index + 1, total, exc)
         return {

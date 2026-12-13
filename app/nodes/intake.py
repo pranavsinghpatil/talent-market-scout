@@ -14,7 +14,10 @@ Two nodes live here:
 
 from __future__ import annotations
 
+from langchain_core.runnables import RunnableConfig
+
 from app.config import settings
+from app.credentials import from_config
 from app.llm import StructuredOutputError, structured_call
 from app.memory import describe, recall
 from app.schemas import AmbiguityVerdict, ClarifyingQuestion, HiringRequest
@@ -68,7 +71,7 @@ If not ambiguous, return is_ambiguous=false with empty reasons and questions.
 """
 
 
-def intake_request(state: ScoutState) -> dict:
+def intake_request(state: ScoutState, config: RunnableConfig) -> dict:
     """Parse the raw request and apply remembered preferences."""
     raw = (state.get("raw_request") or "").strip()
     user_id = state.get("thread_user_id") or "default"
@@ -79,6 +82,7 @@ def intake_request(state: ScoutState) -> dict:
             HiringRequest,
             _INTAKE_SYSTEM,
             f"Hiring request:\n{raw}",
+            creds=from_config(config),
         )
     except StructuredOutputError as exc:
         # Degrade rather than die: treat the whole string as the role so the
@@ -135,7 +139,7 @@ def _deterministic_flags(request: HiringRequest) -> list[str]:
     return flags
 
 
-def assess_ambiguity(state: ScoutState) -> dict:
+def assess_ambiguity(state: ScoutState, config: RunnableConfig) -> dict:
     """Decide whether to pause, and prepare the questions if so."""
     request = state["hiring_request"]
     assert request is not None
@@ -162,6 +166,7 @@ def assess_ambiguity(state: ScoutState) -> dict:
                 f"Other details: {', '.join(request.extra_details) or 'none'}\n\n"
                 f"Rule-based signals already detected: {flags or 'none'}"
             ),
+            creds=from_config(config),
         )
     except StructuredOutputError as exc:
         # Fall back to the rules alone, with a generic question per flag.

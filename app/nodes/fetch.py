@@ -23,6 +23,9 @@ from __future__ import annotations
 import logging
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.runnables import RunnableConfig
+
+from app.credentials import from_config
 
 from app.config import settings
 from app.llm import get_model, using_stub
@@ -71,7 +74,7 @@ def _stamp_currency(postings: list[Posting], country_code: str) -> list[Posting]
 
 
 def _execute_plan_directly(
-    state: ScoutState, already_spent: int = 0
+    state: ScoutState, already_spent: int = 0, creds=None
 ) -> tuple[list[Posting], list[str], list[str]]:
     """Deterministic fallback: one search per title variant in the plan.
 
@@ -94,6 +97,7 @@ def _execute_plan_directly(
             country_code=plan.country_code,
             days_old=plan.days_old,
             limit=min(per_variant, 50),
+            creds=creds,
         )
         calls.append(f"search_job_postings(title={variant!r}) -> {len(postings)}")
         if error:
@@ -102,21 +106,22 @@ def _execute_plan_directly(
     return collected, calls, errors
 
 
-def gather_postings(state: ScoutState) -> dict:
+def gather_postings(state: ScoutState, config: RunnableConfig) -> dict:
     """Let the model drive the jobs API, then write postings into state."""
     plan = state["search_plan"]
     assert plan is not None
     attempt = state.get("fetch_attempts", 0) + 1
     already = len(state.get("postings") or [])
+    creds = from_config(config)
 
     collected: list[Posting] = []
     calls: list[str] = []
     errors: list[str] = []
     ceiling_hit = False
 
-    if using_stub():
+    if using_stub(creds):
         # The offline test double cannot do tool calling; exercise the plan path.
-        collected, calls, errors = _execute_plan_directly(state)
+        collected, calls, errors = _execute_plan_directly(state, 0, creds)
         calls.append("(offline stub model: plan executed directly, no model-driven tool calls)")
         return {
             "postings": _stamp_currency(collected, plan.country_code),
@@ -127,7 +132,7 @@ def gather_postings(state: ScoutState) -> dict:
         }
 
     try:
-        model = get_model().bind_tools(JOBS_TOOLS)
+        model = get_model(creds=creds).bind_tools(JOBS_TOOLS)
         messages: list = [
             SystemMessage(content=_FETCH_SYSTEM),
             HumanMessage(
@@ -169,6 +174,7 @@ def gather_postings(state: ScoutState) -> dict:
                     country_code=str(args.get("country_code") or plan.country_code),
                     days_old=int(args.get("days_old") or plan.days_old),
                     limit=min(int(args.get("limit") or 50), 50),
+                    creds=creds,
                 )
                 collected.extend(postings)
                 calls.append(f"search_job_postings(title={title!r}) -> {len(postings)}")
@@ -198,7 +204,7 @@ def gather_postings(state: ScoutState) -> dict:
     # Safety net: if the model contributed nothing usable, run the plan ourselves.
     if not collected:
         spent = len(state.get("tool_calls_made") or []) + len(calls)
-        direct, direct_calls, direct_errors = _execute_plan_directly(state, spent)
+        direct, direct_calls, direct_errors = _execute_plan_directly(state, spent, creds)
         collected.extend(direct)
         calls.extend(direct_calls)
         errors.extend(direct_errors)

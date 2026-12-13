@@ -28,6 +28,7 @@ model in a web context.
 from __future__ import annotations
 
 import html
+import os
 import sys
 import uuid
 from pathlib import Path
@@ -35,10 +36,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st  # noqa: E402
+
+# Streamlit Cloud supplies deployment secrets through st.secrets, not through
+# the environment, while app.config reads os.getenv at import time. Bridge the
+# two before that import runs, or a deployed copy silently has no keys.
+# setdefault, so a real environment variable still wins locally.
+try:
+    for _key, _value in st.secrets.items():
+        if isinstance(_value, str):
+            os.environ.setdefault(_key, _value)
+except Exception:  # noqa: BLE001 - no secrets file is the normal local case
+    pass
+
 from langgraph.types import Command  # noqa: E402
 
 from app.config import settings  # noqa: E402
+from app.credentials import Credentials, to_config  # noqa: E402
 from app.graph import build_graph  # noqa: E402
+from app.llm import first_credential_problem  # noqa: E402
 from app.schemas import MarketBrief  # noqa: E402
 
 st.set_page_config(
@@ -291,8 +306,80 @@ def _progress_note(node: str, update, counts: dict[str, int]) -> str:
 
 
 def reset() -> None:
+    """Clear the run. Credentials are deliberately kept, so a viewer who has
+    supplied a key does not have to paste it again for their next brief."""
     for key in ("thread_id", "pending", "state", "request_text", "stage"):
         st.session_state.pop(key, None)
+
+
+def credentials() -> Credentials:
+    """This visitor's keys, or none, in which case the server's are used.
+
+    Held in session state only: never written to disk, never put into graph
+    state, and so never reaching the checkpointer.
+    """
+    return Credentials(
+        llm_api_key=st.session_state.get("byok_llm_key", "").strip(),
+        llm_model=st.session_state.get("byok_llm_model", "").strip(),
+        adzuna_app_id=st.session_state.get("byok_adzuna_id", "").strip(),
+        adzuna_app_key=st.session_state.get("byok_adzuna_key", "").strip(),
+        _source="viewer",
+    )
+
+
+def run_config(thread_id: str) -> dict:
+    return {
+        "configurable": {
+            "thread_id": thread_id,
+            "user_id": st.session_state.get("user_id", "default"),
+            **to_config(credentials()),
+        }
+    }
+
+
+def server_has_keys() -> bool:
+    jobs_ok = settings.jobs_provider == "mock" or bool(
+        settings.adzuna_app_id and settings.adzuna_app_key
+    )
+    import os
+
+    llm_ok = settings.llm_model.startswith("stub:") or any(
+        os.getenv(v) for v in ("GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY")
+    )
+    return jobs_ok and llm_ok
+
+
+def key_panel(expanded: bool, note: str = "") -> None:
+    """Bring your own keys. Shown on demand, and after a quota or auth failure."""
+    with st.expander("Use your own API keys", expanded=expanded):
+        if note:
+            st.markdown(note)
+        st.caption(
+            "Keys stay in this browser session. They are passed to the model and "
+            "the jobs API for your runs only — never written to disk, never saved "
+            "into a run, and not visible to anyone else using this app."
+        )
+        st.text_input(
+            "LLM API key",
+            type="password",
+            key="byok_llm_key",
+            help="Gemini: aistudio.google.com/apikey — free tier, no card.",
+        )
+        st.text_input(
+            "Model",
+            key="byok_llm_model",
+            placeholder=settings.llm_model,
+            help="provider:model, e.g. google_genai:gemini-2.5-flash, openai:gpt-4o-mini.",
+        )
+        c1, c2 = st.columns(2)
+        with c1:
+            st.text_input("Adzuna app id", key="byok_adzuna_id", type="password")
+        with c2:
+            st.text_input("Adzuna app key", key="byok_adzuna_key", type="password")
+        st.caption("Free Adzuna key: developer.adzuna.com")
+        supplied = credentials().describe()
+        if supplied != "none":
+            st.success(f"Using your own: {supplied}")
 
 
 # ---------------------------------------------------------------------------
@@ -339,14 +426,35 @@ if "thread_id" not in st.session_state:
         )
         go = st.form_submit_button("Build the brief")
 
-    user_id = st.text_input(
-        "Who is this run for",
-        value="default",
-        help=(
-            "The agent remembers reporting currency per country between runs. "
-            "Use a different name to start from a clean slate."
+    keys_missing = not server_has_keys()
+    if keys_missing:
+        st.warning(
+            "This deployment has no API keys configured, so runs will fail until "
+            "you supply your own."
+        )
+    key_panel(
+        expanded=keys_missing,
+        note=(
+            ""
+            if keys_missing
+            else "The shared keys on this deployment have a daily quota. If a run "
+            "stops part-way, add your own here and it will use those instead."
         ),
     )
+    with st.expander("Remembered preferences"):
+        user_id = st.text_input(
+            "Who is this run for",
+            value="default",
+            label_visibility="collapsed",
+            help=(
+                "The agent remembers reporting currency per country between runs. "
+                "Use a different name to start from a clean slate."
+            ),
+        )
+        st.caption(
+            "The agent remembers reporting currency per country between runs. "
+            "Use a different name to start from a clean slate."
+        )
 
     if go:
         chosen = request.strip() or (example if example != "—" else "")
@@ -356,21 +464,16 @@ if "thread_id" not in st.session_state:
         st.session_state["thread_id"] = str(uuid.uuid4())
         st.session_state["request_text"] = chosen
         st.session_state["user_id"] = user_id
-        cfg = {"configurable": {"thread_id": st.session_state["thread_id"], "user_id": user_id}}
         state, pending = run_graph(
-            {"raw_request": chosen, "thread_user_id": user_id}, cfg
+            {"raw_request": chosen, "thread_user_id": user_id},
+            run_config(st.session_state["thread_id"]),
         )
         st.session_state["state"] = state
         st.session_state["pending"] = pending
         st.rerun()
     st.stop()
 
-config = {
-    "configurable": {
-        "thread_id": st.session_state["thread_id"],
-        "user_id": st.session_state.get("user_id", "default"),
-    }
-}
+config = run_config(st.session_state["thread_id"])
 
 # ---------------------------------------------------------------------------
 # Stage 2 — the pause
@@ -473,6 +576,19 @@ if pending and pending.get("type") == "plan_approval":
 state = st.session_state.get("state") or {}
 brief: MarketBrief | None = state.get("brief")
 markdown = state.get("brief_markdown", "")
+
+problem = first_credential_problem(state.get("errors") or [])
+if problem == "rate_limit":
+    st.warning(
+        "Part of this run hit the model's rate limit, so some findings may be "
+        "missing or thinner than they should be. Add your own key and run it again."
+    )
+    key_panel(expanded=True)
+elif problem == "auth":
+    st.error(
+        "The model rejected the API key in use. Add a working key to continue."
+    )
+    key_panel(expanded=True)
 
 if brief is None:
     st.warning("No brief was produced for this request.")

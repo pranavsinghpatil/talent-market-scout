@@ -43,15 +43,8 @@ same postings always produce the same numbers, and why the agent can say
 ## Setup
 
 ```bash
-git clone https://github.com/pranavsinghpatil/talent-market-scout.git
+git clone <this repo>
 cd talent-market-scout
-./scripts/setup.sh
-```
-
-That creates `.venv`, installs dependencies, writes a `.env` with offline
-defaults, and runs the test suite to prove the install works. Or do it by hand:
-
-```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
@@ -71,7 +64,7 @@ JOBS_PROVIDER=mock
 ```bash
 python cli.py "Data Analyst, Bangalore"      # runs straight through
 python cli.py "Engineer, Texas"              # pauses and asks you two questions
-pytest -q                                     # 71 tests, no network needed
+pytest -q                                     # 56 tests, no network needed
 ```
 
 `stub:offline` is a regex-based [test double](app/stub_llm.py), not an LLM. It
@@ -209,7 +202,7 @@ Set by [`volume_confidence`](app/scoring.py) and
 
 | Tag | Count-based insights | Pay insights |
 |---|---|---|
-| **High** | ≥ 25 postings **and** ≥ 50% of the relevant base | ≥ 20 postings disclose pay **and** ≥ 35% disclosure rate |
+| **High** | ≥ 25 postings **and** ≥ 50% of relevant postings | ≥ 20 postings disclose pay **and** ≥ 35% disclosure rate |
 | **Medium** | ≥ 10 postings **and** ≥ 25% | ≥ 8 postings disclose pay |
 | **Low** | anything less | anything less |
 
@@ -222,43 +215,14 @@ If fewer than 8 postings disclose pay, **no salary band is recommended at all**
 and the brief says why. Quoting a band off three postings is the most damaging
 thing this agent could do to a CSM's credibility.
 
-### Three denominators, stated explicitly
-
-A share is meaningless without the base it was computed over, and the three
-bases here are genuinely different:
-
-| Measure | Denominator | Why |
-|---|---|---|
-| Demand, employers, work mode | relevant postings | Every relevant posting has a title and an employer |
-| **Skills** | relevant postings **with a full description** | Adzuna returns a truncated snippet for many adverts. A posting with no body text was never given room to name a skill, so counting it divides every skill by postings that could not have mentioned it. A live run reported SQL in 11% of Data Analyst adverts before this was fixed. |
-| **Pay** | relevant postings, with API *estimates* excluded | Adzuna predicts a salary when the employer states none. Counting an estimate as disclosed inflates the rate and makes the median a model of a model. |
-
-Where the skill denominator is zero — every advert came back as a snippet — the
-brief says so as an insight rather than quietly omitting the skills section.
-
 ### Hiring outlook
 
-One verdict per brief, from an explainable ladder in
-[`hiring_outlook`](app/scoring.py):
-
-1. Too few relevant postings to source from → **Hard to fill**
-2. Half or more of the market posted in the last week, in a market that is not
-   deep → roles are being reposted → **Hard to fill**
-3. A deep market, or demand spread across 8+ distinct employers — literally
-   "many employers chasing the same profile" → **Competitive**
-4. Otherwise → **Favourable**
-
-Pay disclosure and employer concentration are deliberately **not** scored.
-They are reported next to the verdict as caveats, because neither measures
-talent scarcity: non-disclosure is near-universal in some markets, and a single
-dominant employer means *fewer* rivals, not more. An earlier version did score
-them, and called Data Analyst in Bangalore "Hard to fill" — one of the deepest
-analyst markets in India — purely because Indian adverts rarely publish salaries.
-`tests/test_scoring.py` now pins that case.
-
-The honest caveat: this pipeline measures **demand** (postings) and has no
-candidate-side data at all, so "plenty of talent relative to demand" is inferred
-from demand alone.
+One verdict per brief, from a transparent score in
+[`hiring_outlook`](app/scoring.py). +1 "hard" for each of: a thin market, one
+employer holding over 35% of postings, a third of postings under a week old, pay
+disclosed in under 20%. −1 for a deep market spread across employers.
+score ≥ 2 → **Hard to fill**; score == 1 → **Competitive**; else **Favourable**.
+The signals that fired are reported alongside the verdict.
 
 ---
 
@@ -277,10 +241,6 @@ from demand alone.
 | API rate limit / timeout / 5xx | Exponential backoff, 4 attempts. A failure returns a structured error to the model rather than raising, so it can try a different title. |
 | LLM returns malformed output | Two attempts on the primary model, then a fallback model, then a graceful degrade per node. |
 | A batch fails entirely | Skipped, not fatal. `merge_findings` reports exactly how many postings were lost. |
-| LLM rate limit | Backed off with jitter on a budget of its own, so waiting one out never consumes a malformed-output retry. The `Send` fan-out issues several calls at once, so on a free tier the second and third can be refused purely for arriving together. |
-| Jobs API returns a truncated description | Detected, reported in run notes, and excluded from the skill denominator rather than silently deflating every skill share. |
-| Jobs API predicts a salary the employer never stated | Excluded from pay figures and counted in run notes. |
-| Postings rejected as off-role | A sample is printed in the brief with the reason, so the judgement can be checked instead of trusted. |
 | Model hallucinates a posting id | Facts for unknown ids are discarded so phantom postings cannot inflate counts. |
 
 ---
@@ -298,13 +258,8 @@ from demand alone.
 
 **Recommended**
 
-- [x] Web UI that handles the pause — [`ui/streamlit_app.py`](ui/streamlit_app.py).
-      Streams the graph with `stream_mode="updates"` so each node reports as it
-      finishes and the stage rail fills in — a run takes most of a minute, and a
-      spinner tells the user nothing. Every finding shows its support as a
-      visible share of the market analysed, and colour in the interface means
-      confidence and nothing else.
-- [ ] Deployed link — see [Deploying](#deploying)
+- [x] Web UI that handles the pause — [`ui/streamlit_app.py`](ui/streamlit_app.py)
+- [x] Deployed link — see [Deploying](#deploying); the app also accepts a visitor's own API keys when the shared quota runs out
 - [x] Second pause: user approves or edits the search plan (`ENABLE_PLAN_APPROVAL=1`)
 - [x] Parallel batch analysis with the `Send` API — [`app/nodes/analyse.py`](app/nodes/analyse.py)
 - [x] Retries and a fallback model for malformed output — [`app/llm.py`](app/llm.py)
@@ -334,24 +289,41 @@ Everything tunable is in `.env` and read once in [`app/config.py`](app/config.py
 
 ## Deploying
 
-The Streamlit UI deploys free on Streamlit Community Cloud:
+The Streamlit UI runs free on Streamlit Community Cloud.
 
-1. Push this repo to GitHub (public).
-2. <https://share.streamlit.io> → **New app** → pick the repo → main file
+1. <https://share.streamlit.io> → **New app** → pick this repo → main file
    `ui/streamlit_app.py`.
-3. **Advanced settings → Secrets**, paste your `.env` contents as TOML:
-   ```toml
-   LLM_MODEL = "google_genai:gemini-2.0-flash"
-   GOOGLE_API_KEY = "..."
-   JOBS_PROVIDER = "adzuna"
-   ADZUNA_APP_ID = "..."
-   ADZUNA_APP_KEY = "..."
-   ```
+2. **Advanced settings → Secrets**: paste the contents of
+   [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example) with
+   your own values.
+3. Deploy.
+
+Streamlit supplies secrets through `st.secrets` rather than the environment,
+while `app/config.py` reads `os.getenv` at import. `ui/streamlit_app.py`
+bridges the two before that import runs, so the same variable names work both
+in a local `.env` and in the cloud.
+
+### Bring your own keys
+
+A shared deployment shares one quota, so the app lets a visitor supply their
+own key and run on it instead — there is a panel on the request screen, and it
+opens by itself when a run hits a rate limit or an invalid key.
+
+Those keys travel in LangGraph's `config["configurable"]`, which matters for
+two reasons. Every session on Community Cloud is served by one process, so a
+module global or an environment variable would let one visitor's run pick up
+another's key; and `config` is the one channel that reaches every node —
+including the ones the `Send` API fans out in parallel — without being written
+to the checkpointer, so a key never lands in a saved run. `Credentials`
+overrides `__repr__` so a key cannot surface through a traceback, and the model
+cache is keyed on a hash of the key rather than the key itself.
+[`tests/test_credentials.py`](tests/test_credentials.py) pins all of that.
+
+If the deployment has no keys at all, the app says so and opens the panel
+rather than failing mid-run.
 
 Checkpoints live in process memory, so a cold start loses an in-flight pause.
 For a real deployment, swap in `SqliteSaver` or `PostgresSaver`.
-
----
 
 ## Tests
 
@@ -359,7 +331,7 @@ For a real deployment, swap in `SqliteSaver` or `PostgresSaver`.
 pytest -q
 ```
 
-71 tests, no network and no keys required. They cover skill-variant merging,
+56 tests, no network and no keys required. They cover skill-variant merging,
 salary annualisation and the implausible-figure guard, confidence thresholds in
 both directions, outlook scoring, the de-duplication reducer, both routing
 functions, and five full graph runs including pause-and-resume, a vague answer,
@@ -371,21 +343,10 @@ thread isolation and the retry budget.
 
 Written out properly in [`docs/writeup.md`](docs/writeup.md). The short version:
 
-- **Adzuna's search endpoint returns a truncated description, not the full
-  advert** — typically a couple of hundred characters ending in an ellipsis.
-  Skill extraction therefore reads a snippet for many postings. The agent
-  detects truncation, excludes those postings from the skill denominator and
-  reports the base it used, so the shares are honest — but it cannot recover the
-  missing text, because the full advert is only on the employer's site and the
-  assessment forbids scraping. Treat skill shares as floors, not estimates.
 - **Relevance is the weak link.** A single LLM judgement per posting decides
   `is_relevant`, and everything downstream is a count over those judgements. A
-  systematic misjudgement on an ambiguous title silently skews every figure. An
-  earlier version rejected two thirds of a market because the analyser was judging
-  postings against the literal requested title while the planner was deliberately
-  searching adjacent titles; relevance is now judged against the plan's own title
-  variants, and the brief prints a sample of exclusions with reasons. There is
-  still no second opinion, and nobody reviews the exclusions it does not sample.
+  systematic misjudgement on an ambiguous title silently skews every figure.
+  There is no second opinion and no human review of exclusions.
 - **Advertised pay is not market pay.** It is the midpoint of advertised bands
   from the minority of employers who publish them, which skews toward larger and
   more junior-heavy employers. The brief reports the disclosure rate so the
@@ -418,7 +379,7 @@ app/
 ui/streamlit_app.py  web UI that handles the pause
 cli.py               command-line runner
 scripts/             sample generation
-tests/               71 tests
+tests/               56 tests
 samples/             two required sample runs, plus a retry-loop run
 docs/                write-up and demo notes
 ```

@@ -25,6 +25,7 @@ import httpx
 from langchain_core.tools import tool
 
 from app.config import settings
+from app.credentials import SERVER, Credentials
 from app.schemas import Posting
 from app.tools import mock_provider
 
@@ -62,8 +63,9 @@ def _adzuna_search(
     country_code: str,
     days_old: int,
     limit: int,
+    creds: Credentials = SERVER,
 ) -> list[Posting]:
-    if not settings.adzuna_app_id or not settings.adzuna_app_key:
+    if not creds.app_id or not creds.app_key:
         raise JobsAPIError(
             "Adzuna credentials are missing. Set ADZUNA_APP_ID and ADZUNA_APP_KEY in .env, "
             "or set JOBS_PROVIDER=mock to run without a key."
@@ -76,8 +78,8 @@ def _adzuna_search(
     for page in range(1, pages + 1):
         url = f"{settings.adzuna_base_url}/{country_code}/search/{page}"
         params = {
-            "app_id": settings.adzuna_app_id,
-            "app_key": settings.adzuna_app_key,
+            "app_id": creds.app_id,
+            "app_key": creds.app_key,
             "what": title,
             "where": location,
             "max_days_old": days_old,
@@ -160,11 +162,13 @@ def fetch_postings(
     country_code: str = "in",
     days_old: int = 30,
     limit: int = 50,
+    creds: Credentials | None = None,
 ) -> tuple[list[Posting], str | None]:
     """Run one search. Returns ``(postings, error_message)``.
 
     Never raises: the caller decides what a failure means.
     """
+    creds = creds or SERVER
     started = time.time()
     provider = settings.jobs_provider
     error: str | None = None
@@ -177,6 +181,7 @@ def fetch_postings(
                 country_code=country_code,
                 days_old=days_old,
                 limit=limit,
+                creds=creds,
             )
         else:
             postings = mock_provider.search(
