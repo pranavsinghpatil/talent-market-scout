@@ -1,0 +1,132 @@
+{
+  "request": "Quantum Computing Researcher, Pune",
+  "thread_id": "327e34fc-aa43-4ab2-a5ea-70609931736c",
+  "provider": "mock",
+  "model": "stub:offline",
+  "questions_asked": [],
+  "answers_given": [],
+  "run_log": [
+    "intake: role='Quantum Computing Researcher' location='Pune' country='in'",
+    "memory: Recalled from previous runs: country_code=us, currencies={'in': 'INR', 'us': 'USD'}, last_role=Software Engineer",
+    "ambiguity: request is clear",
+    "plan: 1 variant(s) -> ['Quantum Computing Researcher']",
+    "fetch (attempt 1): stub mode, 3 postings",
+    "broaden (attempt 1): date window widened from 30 to 90 days",
+    "fetch (attempt 2): stub mode, 3 postings",
+    "broaden (attempt 2): seniority qualifiers dropped and the base role title added",
+    "fetch (attempt 3): stub mode, 3 postings",
+    "analyse: batch 1/1 -> 5 facts (5 relevant)",
+    "merge: 5 analysed, 5 relevant, 0 rejected, 7 distinct skills, 2 with pay",
+    "data quality: Extracted by the offline stub model (regex), not an LLM.",
+    "brief: 5 insight(s), outlook=Hard to fill"
+  ],
+  "tool_calls": [
+    "search_job_postings(title='Quantum Computing Researcher') -> 3",
+    "(offline stub model: plan executed directly, no model-driven tool calls)",
+    "search_job_postings(title='Quantum Computing Researcher') -> 3",
+    "(offline stub model: plan executed directly, no model-driven tool calls)",
+    "search_job_postings(title='Quantum Computing Researcher') -> 3",
+    "(offline stub model: plan executed directly, no model-driven tool calls)"
+  ],
+  "jobs_api_calls": [
+    {
+      "provider": "mock",
+      "title": "Data Analyst",
+      "location": "Bangalore",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Business Analyst",
+      "location": "Bangalore",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Analytics Analyst",
+      "location": "Bangalore",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Software Engineer",
+      "location": "Austin",
+      "country_code": "us",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Backend Developer",
+      "location": "Austin",
+      "country_code": "us",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Full Stack Developer",
+      "location": "Austin",
+      "country_code": "us",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Quantum Computing Researcher",
+      "location": "Pune",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 50,
+      "returned": 3,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Quantum Computing Researcher",
+      "location": "Pune",
+      "country_code": "in",
+      "days_old": 90,
+      "limit": 50,
+      "returned": 3,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Quantum Computing Researcher",
+      "location": "Pune",
+      "country_code": "in",
+      "days_old": 90,
+      "limit": 50,
+      "returned": 3,
+      "error": null,
+      "elapsed_s": 0.0
+    }
+  ]
+}

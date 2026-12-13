@@ -1,0 +1,102 @@
+{
+  "request": "Engineer, Texas",
+  "thread_id": "181bc0cf-7ef8-40fd-99d7-63840d953ef6",
+  "provider": "mock",
+  "model": "stub:offline",
+  "questions_asked": [
+    "Which engineer discipline do you mean?",
+    "Do you want the whole region, or one city?"
+  ],
+  "answers_given": [
+    "discipline: software",
+    "city_or_state: Austin"
+  ],
+  "run_log": [
+    "intake: role='Engineer' location='Texas' country='us'",
+    "memory: Recalled from previous runs: country_code=in, currencies={'in': 'INR'}",
+    "ambiguity: pausing - [\"'Engineer' names no discipline and covers several unrelated professions\", \"'Texas' could mean the whole region or one city\"]",
+    "clarify: resumed with 2 usable answer(s), 0 vague; role is now 'Software Engineer', location 'Austin'",
+    "plan: 3 variant(s) -> ['Software Engineer', 'Backend Developer', 'Full Stack Developer']",
+    "fetch (attempt 1): stub mode, 48 postings",
+    "analyse: batch 1/2 -> 40 facts (12 relevant)",
+    "analyse: batch 2/2 -> 1 facts (0 relevant)",
+    "merge: 41 analysed, 12 relevant, 29 rejected, 15 distinct skills, 4 with pay",
+    "data quality: Extracted by the offline stub model (regex), not an LLM.",
+    "data quality: Extracted by the offline stub model (regex), not an LLM.",
+    "brief: 5 insight(s), outlook=Competitive"
+  ],
+  "tool_calls": [
+    "search_job_postings(title='Software Engineer') -> 16",
+    "search_job_postings(title='Backend Developer') -> 16",
+    "search_job_postings(title='Full Stack Developer') -> 16",
+    "(offline stub model: plan executed directly, no model-driven tool calls)"
+  ],
+  "jobs_api_calls": [
+    {
+      "provider": "mock",
+      "title": "Data Analyst",
+      "location": "Bangalore",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Business Analyst",
+      "location": "Bangalore",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Analytics Analyst",
+      "location": "Bangalore",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Software Engineer",
+      "location": "Austin",
+      "country_code": "us",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Backend Developer",
+      "location": "Austin",
+      "country_code": "us",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    },
+    {
+      "provider": "mock",
+      "title": "Full Stack Developer",
+      "location": "Austin",
+      "country_code": "us",
+      "days_old": 30,
+      "limit": 20,
+      "returned": 16,
+      "error": null,
+      "elapsed_s": 0.0
+    }
+  ]
+}
