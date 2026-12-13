@@ -70,8 +70,14 @@ def _stamp_currency(postings: list[Posting], country_code: str) -> list[Posting]
     return out
 
 
-def _execute_plan_directly(state: ScoutState) -> tuple[list[Posting], list[str], list[str]]:
-    """Deterministic fallback: one search per title variant in the plan."""
+def _execute_plan_directly(
+    state: ScoutState, already_spent: int = 0
+) -> tuple[list[Posting], list[str], list[str]]:
+    """Deterministic fallback: one search per title variant in the plan.
+
+    Honours the same per-run call ceiling as the model-driven path. Without it
+    a niche role that finds nothing still spends a call per variant per retry.
+    """
     plan = state["search_plan"]
     assert plan is not None
     per_variant = max(10, plan.target_postings // max(len(plan.title_variants), 1))
@@ -79,6 +85,9 @@ def _execute_plan_directly(state: ScoutState) -> tuple[list[Posting], list[str],
     calls: list[str] = []
     errors: list[str] = []
     for variant in plan.title_variants:
+        if already_spent + len(calls) >= settings.max_tool_calls_per_run:
+            calls.append("(jobs-API call ceiling reached for this run)")
+            break
         postings, error = fetch_postings(
             title=variant,
             location=plan.location_query,
@@ -103,6 +112,7 @@ def gather_postings(state: ScoutState) -> dict:
     collected: list[Posting] = []
     calls: list[str] = []
     errors: list[str] = []
+    ceiling_hit = False
 
     if using_stub():
         # The offline test double cannot do tool calling; exercise the plan path.
@@ -137,10 +147,20 @@ def gather_postings(state: ScoutState) -> dict:
             if not tool_calls:
                 break
 
+            # Every tool call must get a ToolMessage back, including the ones
+            # we decline to run. A provider that sees an assistant turn with an
+            # unanswered call rejects the next request outright.
             for call in tool_calls:
-                if len(state.get("tool_calls_made") or []) + len(calls) >= settings.max_tool_calls_per_run:
-                    calls.append("(jobs-API call ceiling reached for this run)")
-                    break
+                spent = len(state.get("tool_calls_made") or []) + len(calls)
+                if spent >= settings.max_tool_calls_per_run:
+                    ceiling_hit = True
+                    messages.append(
+                        ToolMessage(
+                            tool_call_id=call.get("id", ""),
+                            content="skipped: this run has reached its jobs-API call limit",
+                        )
+                    )
+                    continue
                 args = dict(call.get("args") or {})
                 title = str(args.get("title") or plan.title_variants[0])
                 postings, error = fetch_postings(
@@ -165,6 +185,9 @@ def gather_postings(state: ScoutState) -> dict:
                     )
                 )
 
+            if ceiling_hit:
+                calls.append("(jobs-API call ceiling reached for this run)")
+                break
             if already + len(collected) >= plan.target_postings:
                 break
 
@@ -174,7 +197,8 @@ def gather_postings(state: ScoutState) -> dict:
 
     # Safety net: if the model contributed nothing usable, run the plan ourselves.
     if not collected:
-        direct, direct_calls, direct_errors = _execute_plan_directly(state)
+        spent = len(state.get("tool_calls_made") or []) + len(calls)
+        direct, direct_calls, direct_errors = _execute_plan_directly(state, spent)
         collected.extend(direct)
         calls.extend(direct_calls)
         errors.extend(direct_errors)

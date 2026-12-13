@@ -248,10 +248,12 @@ def hiring_outlook(analysis: MergedAnalysis) -> tuple[Outlook, list[str]]:
     The ladder, in order:
 
     1. Too few relevant postings to source from -> Hard to fill.
-    2. Half or more of the market posted in the last week, in a market that is
-       not deep -> roles are being reposted -> Hard to fill.
-    3. A deep market, or demand spread across many distinct employers ->
+    2. A deep market, or demand spread across many distinct employers ->
        literally "many employers chasing the same profile" -> Competitive.
+       This is checked before churn because it matches the brief's own wording,
+       where churn is only an inference about difficulty.
+    3. Half or more of the market posted in the last week, in a market that is
+       neither deep nor broad -> roles are being reposted -> Hard to fill.
     4. Otherwise -> Favourable.
 
     Pay disclosure and employer concentration are deliberately NOT scored here.
@@ -274,18 +276,20 @@ def hiring_outlook(analysis: MergedAnalysis) -> tuple[Outlook, list[str]]:
             f"only {total} relevant postings found, too thin a market to source from reliably"
         ]
 
-    if churn >= 0.5 and not deep:
-        return "Hard to fill", [
-            f"{analysis.postings_last_7_days} of {total} postings went live in the last "
-            f"7 days, which in a market this size suggests roles are being reposted"
-        ]
-
+    broad = analysis.distinct_employers >= 8
     if deep:
         signals.append(f"a deep market of {total} relevant postings")
-    if analysis.distinct_employers >= 8:
+    if broad:
         signals.append(f"{analysis.distinct_employers} distinct employers hiring the same profile")
-    if deep or analysis.distinct_employers >= 8:
+    if deep or broad:
         return "Competitive", signals
+
+    if churn >= 0.5:
+        return "Hard to fill", [
+            f"{analysis.postings_last_7_days} of {total} postings went live in the last "
+            f"7 days, in a market with only {analysis.distinct_employers} employers in it, "
+            f"which suggests roles are being reposted"
+        ]
 
     return "Favourable", [
         f"{total} relevant postings across {analysis.distinct_employers} employers, "

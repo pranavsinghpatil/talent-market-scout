@@ -102,12 +102,24 @@ def test_opaque_pay_alone_does_not_make_a_market_hard_to_fill() -> None:
     assert any("disclose pay" in c for c in outlook_caveats(analysis))
 
 
-def test_heavy_reposting_in_a_shallow_market_is_hard_to_fill() -> None:
+def test_heavy_reposting_in_a_narrow_market_is_hard_to_fill() -> None:
     verdict, signals = hiring_outlook(
         _analysis(relevant_postings=30, postings_last_7_days=20, distinct_employers=3)
     )
     assert verdict == "Hard to fill"
     assert any("reposted" in s for s in signals)
+
+
+def test_many_employers_outrank_churn() -> None:
+    """The regression: Austin had 54 employers hiring and 50% of postings under
+    a week old, and came back Hard to fill. "Many employers chasing the same
+    profile" is the brief's own definition of Competitive; churn is only an
+    inference, so breadth is decided first."""
+    verdict, signals = hiring_outlook(
+        _analysis(relevant_postings=92, postings_last_7_days=46, distinct_employers=54)
+    )
+    assert verdict == "Competitive"
+    assert any("54 distinct employers" in s for s in signals)
 
 
 def test_thin_market_with_opaque_pay_is_hard_to_fill() -> None:

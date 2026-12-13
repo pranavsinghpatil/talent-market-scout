@@ -195,3 +195,35 @@ def test_brief_numbers_match_the_analysis_block(graph) -> None:
         assert 0 <= insight.supporting_postings <= analysis.relevant_postings
     if brief.recommendations.salary_band_low is not None:
         assert analysis.salary.disclosed_postings >= 8
+
+
+# --- jobs-API call budget ---------------------------------------------------
+
+
+def test_direct_plan_execution_respects_the_call_ceiling() -> None:
+    """A niche role that finds nothing still spent 27 calls across three
+    attempts, because the deterministic fallback ignored the budget."""
+    from app.config import settings
+    from app.nodes.fetch import _execute_plan_directly
+    from app.schemas import SearchPlan
+
+    plan = SearchPlan(
+        title_variants=[f"Variant {i}" for i in range(10)],
+        location_query="Pune",
+        country_code="in",
+        target_postings=60,
+        rationale="test",
+    )
+    state = {"search_plan": plan}
+
+    _, calls, _ = _execute_plan_directly(state, already_spent=0)
+    searches = [c for c in calls if c.startswith("search_job_postings")]
+    assert len(searches) <= settings.max_tool_calls_per_run
+
+    # Already near the ceiling: almost nothing further should be spent.
+    _, calls, _ = _execute_plan_directly(
+        state, already_spent=settings.max_tool_calls_per_run - 1
+    )
+    searches = [c for c in calls if c.startswith("search_job_postings")]
+    assert len(searches) == 1
+    assert any("ceiling reached" in c for c in calls)
