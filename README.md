@@ -298,7 +298,12 @@ from demand alone.
 
 **Recommended**
 
-- [x] Web UI that handles the pause — [`ui/streamlit_app.py`](ui/streamlit_app.py)
+- [x] Web UI that handles the pause — [`ui/streamlit_app.py`](ui/streamlit_app.py).
+      Streams the graph with `stream_mode="updates"` so each node reports as it
+      finishes and the stage rail fills in — a run takes most of a minute, and a
+      spinner tells the user nothing. Every finding shows its support as a
+      visible share of the market analysed, and colour in the interface means
+      confidence and nothing else.
 - [ ] Deployed link — see [Deploying](#deploying)
 - [x] Second pause: user approves or edits the search plan (`ENABLE_PLAN_APPROVAL=1`)
 - [x] Parallel batch analysis with the `Send` API — [`app/nodes/analyse.py`](app/nodes/analyse.py)

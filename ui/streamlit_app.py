@@ -1,24 +1,37 @@
-"""Minimal web UI that handles the human-in-the-loop pause.
+"""Talent Market Scout — web interface.
 
 Run with:  streamlit run ui/streamlit_app.py
 
-The interesting part is not the widgets -- it is that a web UI makes the
-interrupt/resume contract explicit. Streamlit re-runs this whole script on every
-interaction, so the agent's position in the graph cannot live in a Python
-variable. It lives in the checkpointer, keyed by ``thread_id``, which is the
-only thing we keep in ``st.session_state``.
+Three things this interface has to get right:
 
-That is exactly why LangGraph's interrupt model works for a web app: the pause
-is durable state, not a blocked function call.
+1. **Show the work while it happens.** A live run takes most of a minute. The
+   graph is streamed with ``stream_mode="updates"`` so each node reports as it
+   finishes, and the stage rail fills in. A spinner for fifty seconds tells the
+   user nothing.
+
+2. **Make the pause legible.** The agent stopping to ask is the signature
+   behaviour, not an error state. It gets the one loud moment in the interface,
+   and it says why it stopped before it asks anything.
+
+3. **Show every number's base.** The brief's whole claim is that a figure is
+   only worth what the evidence behind it is worth. So each finding carries its
+   support as a visible proportion of the market analysed, and colour in this
+   interface means confidence and nothing else.
+
+Streamlit re-runs this whole script on every interaction, so the agent's
+position in the graph cannot live in a Python variable. It lives in the
+checkpointer, keyed by ``thread_id`` — which is the only thing kept in
+``st.session_state``. That is the clearest argument for LangGraph's interrupt
+model in a web context.
 """
 
 from __future__ import annotations
 
+import html
 import sys
 import uuid
 from pathlib import Path
 
-# Make `app` importable when Streamlit runs this file directly.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st  # noqa: E402
@@ -26,8 +39,172 @@ from langgraph.types import Command  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.graph import build_graph  # noqa: E402
+from app.schemas import MarketBrief  # noqa: E402
 
-st.set_page_config(page_title="Talent Market Scout", page_icon="•", layout="centered")
+st.set_page_config(
+    page_title="Talent Market Scout",
+    page_icon="◴",
+    layout="centered",
+    initial_sidebar_state="collapsed",
+)
+
+# ---------------------------------------------------------------------------
+# Design tokens
+# ---------------------------------------------------------------------------
+#
+# Colour is reserved for confidence. Nothing else in this interface is coloured,
+# so a green edge always means "safe to share" and a brick edge always means
+# "directional only" — the reader learns it once.
+
+CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Inter:wght@400;500;600&display=swap');
+
+:root{
+  --paper:#fbfbf9; --ink:#15181d; --ink-2:#434b57; --ink-3:#6b7480;
+  --rule:#e3e3dc; --rule-2:#f0f0ea;
+  --high:#1f6f5c; --med:#9a6b16; --low:#8c3a32; --ask:#2e4a7d;
+  --high-bg:#eef5f2; --med-bg:#f8f3e8; --low-bg:#f8eeec; --ask-bg:#eef1f7;
+}
+
+.stApp{background:var(--paper)}
+.block-container{padding-top:2.2rem;padding-bottom:5rem;max-width:49rem}
+[data-testid="stHeader"]{background:transparent}
+
+html,body,[class*="st-"],.stMarkdown{color:var(--ink);
+  font-family:Inter,system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased}
+
+/* masthead ------------------------------------------------------------- */
+.mast{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;
+  padding-bottom:.7rem;border-bottom:1px solid var(--ink);margin-bottom:2.1rem}
+.mast h1{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:1.45rem;
+  letter-spacing:-.01em;margin:0}
+.mast .cfg{font-size:.72rem;color:var(--ink-3);letter-spacing:.01em;
+  font-variant-numeric:tabular-nums;text-align:right;line-height:1.5}
+
+/* lede ----------------------------------------------------------------- */
+.lede{font-family:Newsreader,Georgia,serif;font-size:1.12rem;line-height:1.62;
+  color:var(--ink-2);max-width:40ch;margin:0 0 1.9rem}
+
+/* stage rail ----------------------------------------------------------- */
+.rail{display:flex;gap:0;margin:.3rem 0 1.5rem;border-top:1px solid var(--rule);
+  padding-top:.7rem}
+.rail .st-item{flex:1;min-width:0;padding-right:.6rem}
+.rail .st-item .bar{height:2px;background:var(--rule);margin-bottom:.45rem}
+.rail .st-item.done .bar{background:var(--ink)}
+.rail .st-item.now .bar{background:var(--ask)}
+.rail .st-item .lbl{font-size:.72rem;color:var(--ink-3);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.rail .st-item.done .lbl{color:var(--ink-2)}
+.rail .st-item.now .lbl{color:var(--ask);font-weight:600}
+.railnote{font-size:.78rem;color:var(--ink-3);margin:-.9rem 0 1.6rem;
+  font-variant-numeric:tabular-nums}
+
+/* the pause ------------------------------------------------------------ */
+.ask{border-left:3px solid var(--ask);background:var(--ask-bg);
+  padding:1.15rem 1.3rem;margin:0 0 .4rem}
+.ask .ttl{font-family:Newsreader,Georgia,serif;font-size:1.18rem;font-weight:500;
+  margin:0 0 .35rem}
+.ask .why{font-size:.88rem;color:var(--ink-2);margin:0;max-width:56ch;line-height:1.55}
+.qhead{font-size:.95rem;font-weight:600;margin:1.3rem 0 .15rem}
+.qwhy{font-size:.8rem;color:var(--ink-3);margin:0 0 .3rem}
+
+/* brief header --------------------------------------------------------- */
+.bhead{display:flex;align-items:flex-start;justify-content:space-between;
+  gap:1.4rem;border-bottom:1px solid var(--ink);padding-bottom:.9rem;margin-bottom:1.3rem}
+.bhead h2{font-family:Newsreader,Georgia,serif;font-weight:500;font-size:1.72rem;
+  line-height:1.22;letter-spacing:-.015em;margin:0}
+.bhead .date{font-size:.74rem;color:var(--ink-3);margin-top:.3rem}
+.verdict{flex:none;text-align:right}
+.verdict .v{font-size:1.02rem;font-weight:600;line-height:1.2;white-space:nowrap}
+.verdict .vl{font-size:.68rem;color:var(--ink-3);margin-bottom:.15rem}
+.v-fav{color:var(--high)} .v-comp{color:var(--med)} .v-hard{color:var(--low)}
+.vreason{font-size:.85rem;color:var(--ink-2);line-height:1.55;margin:0 0 1.5rem;max-width:62ch}
+.summary{font-family:Newsreader,Georgia,serif;font-size:1.1rem;line-height:1.66;
+  margin:0 0 2rem;max-width:58ch}
+
+/* findings ------------------------------------------------------------- */
+.sechead{font-size:.8rem;font-weight:600;color:var(--ink);margin:0 0 .75rem;
+  padding-bottom:.35rem;border-bottom:1px solid var(--rule)}
+.find{border-left:3px solid var(--rule);padding:.05rem 0 .05rem 1rem;margin:0 0 1.15rem}
+.find.c-High{border-left-color:var(--high)}
+.find.c-Medium{border-left-color:var(--med)}
+.find.c-Low{border-left-color:var(--low)}
+.find .txt{font-family:Newsreader,Georgia,serif;font-size:1.02rem;line-height:1.56;
+  margin:0 0 .5rem;max-width:58ch}
+.find .meta{display:flex;align-items:center;gap:.6rem;font-size:.73rem;color:var(--ink-3)}
+.find .tag{font-weight:600}
+.find.c-High .tag{color:var(--high)}
+.find.c-Medium .tag{color:var(--med)}
+.find.c-Low .tag{color:var(--low)}
+.gauge{flex:1;max-width:11rem;height:4px;background:var(--rule-2);position:relative}
+.gauge span{position:absolute;inset:0 auto 0 0;display:block}
+.find.c-High .gauge span{background:var(--high)}
+.find.c-Medium .gauge span{background:var(--med)}
+.find.c-Low .gauge span{background:var(--low)}
+.find .base{font-variant-numeric:tabular-nums}
+
+/* evidence ------------------------------------------------------------- */
+.kv{display:flex;justify-content:space-between;gap:1rem;padding:.42rem 0;
+  border-bottom:1px solid var(--rule-2);font-size:.88rem}
+.kv .k{color:var(--ink-2)}
+.kv .v{font-variant-numeric:tabular-nums;font-weight:500;text-align:right}
+.skill{display:grid;grid-template-columns:9.5rem 1fr 3.2rem;gap:.7rem;
+  align-items:center;padding:.26rem 0;font-size:.85rem}
+.skill .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skill .tr{height:7px;background:var(--rule-2)}
+.skill .fl{height:7px;background:var(--ink-2)}
+.skill .pc{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-3)}
+.foot{font-size:.76rem;color:var(--ink-3);line-height:1.5;margin:.7rem 0 0;max-width:62ch}
+.excl{font-size:.86rem;line-height:1.55;padding:.4rem 0;border-bottom:1px solid var(--rule-2)}
+.excl b{font-weight:600}
+
+/* streamlit chrome ----------------------------------------------------- */
+.stButton>button,[data-testid="stFormSubmitButton"] button,
+[data-testid="stBaseButton-secondaryFormSubmit"],[data-testid="stBaseButton-secondary"]{
+  border-radius:2px;border:1px solid var(--ink);background:var(--ink);
+  color:var(--paper);font-weight:500;font-size:.88rem;padding:.44rem 1.35rem}
+.stButton>button:hover,[data-testid="stFormSubmitButton"] button:hover{
+  background:var(--ask);border-color:var(--ask);color:#fff}
+.stButton>button *,[data-testid="stFormSubmitButton"] button *{
+  color:var(--paper)!important;font-weight:500}
+.stButton>button:hover *,[data-testid="stFormSubmitButton"] button:hover *{color:#fff!important}
+.stDownloadButton>button *{color:var(--ink-2)!important}
+/* no sidebar in this app; its collapsed control can render as a raw ligature */
+[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],
+[data-testid="collapsedControl"]{display:none!important}
+.stTextInput input,.stSelectbox div[data-baseweb="select"]>div{border-radius:2px}
+div[data-testid="stForm"]{border:none;padding:0}
+hr{border-color:var(--rule);margin:2rem 0}
+[data-testid="stExpander"]{border:1px solid var(--rule);border-radius:2px;background:transparent}
+.stDownloadButton>button{border-radius:2px;border:1px solid var(--rule);
+  background:transparent;color:var(--ink-2);font-size:.82rem;font-weight:500}
+.stDownloadButton>button:hover{border-color:var(--ink);color:var(--ink)}
+[data-testid="stExpanderToggleIcon"],[data-testid="stIconMaterial"],
+[data-testid="stTooltipHoverTarget"] svg{display:none!important}
+[data-testid="stExpander"] summary,[data-testid="stExpander"] details>div:first-child{
+  font-size:.88rem;font-weight:500}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+"""
+st.markdown(CSS, unsafe_allow_html=True)
+
+E = html.escape
+
+# ---------------------------------------------------------------------------
+# Graph access
+# ---------------------------------------------------------------------------
+
+STAGES = ["Intake", "Clarify", "Plan", "Search", "Analyse", "Brief"]
+NODE_STAGE = {
+    "intake_request": 0, "assess_ambiguity": 0,
+    "clarify_with_user": 1,
+    "plan_search": 2, "approve_plan": 2,
+    "gather_postings": 3, "broaden_search": 3,
+    "analyse_batch": 4, "merge_findings": 4,
+    "write_brief": 5, "render_markdown": 5,
+}
 
 
 @st.cache_resource
@@ -36,150 +213,243 @@ def get_graph():
     return build_graph()
 
 
+def render_rail(target, reached: int, running: int | None, note: str = "") -> None:
+    items = []
+    for i, name in enumerate(STAGES):
+        cls = "done" if i <= reached else ("now" if i == running else "")
+        items.append(
+            f'<div class="st-item {cls}"><div class="bar"></div>'
+            f'<div class="lbl">{E(name)}</div></div>'
+        )
+    target.markdown(
+        f'<div class="rail">{"".join(items)}</div>'
+        + (f'<div class="railnote">{E(note)}</div>' if note else ""),
+        unsafe_allow_html=True,
+    )
+
+
+def run_graph(payload, config) -> tuple[dict, dict | None]:
+    """Stream the graph, reporting each node as it finishes.
+
+    Returns ``(state, interrupt_payload)``. The state is read back from the
+    checkpointer rather than accumulated here, so it is whatever the graph
+    actually committed.
+    """
+    graph = get_graph()
+    rail = st.empty()
+    reached = -1
+    counts: dict[str, int] = {}
+    render_rail(rail, reached, 0, "Starting")
+
+    try:
+        for chunk in graph.stream(payload, config=config, stream_mode="updates"):
+            for node, update in (chunk or {}).items():
+                if node == "__interrupt__":
+                    continue
+                stage = NODE_STAGE.get(node)
+                if stage is not None:
+                    reached = max(reached, stage)
+                counts[node] = counts.get(node, 0) + 1
+                note = _progress_note(node, update, counts)
+                render_rail(rail, reached, min(reached + 1, len(STAGES) - 1), note)
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"The run stopped: {exc}")
+
+    snapshot = graph.get_state(config)
+    pending = None
+    for task in getattr(snapshot, "tasks", ()) or ():
+        for interrupt in getattr(task, "interrupts", ()) or ():
+            pending = getattr(interrupt, "value", None) or pending
+    rail.empty()
+    return dict(snapshot.values or {}), pending
+
+
+def _progress_note(node: str, update, counts: dict[str, int]) -> str:
+    """One line saying what just happened, in the user's terms."""
+    u = update if isinstance(update, dict) else {}
+    if node == "intake_request":
+        req = u.get("hiring_request")
+        return f"Reading the request: {req.role} in {req.location}" if req else "Reading the request"
+    if node == "assess_ambiguity":
+        amb = u.get("ambiguity")
+        return "The request needs clarifying" if amb and amb.is_ambiguous else "The request is clear"
+    if node == "plan_search":
+        plan = u.get("search_plan")
+        return f"Searching for: {', '.join(plan.title_variants)}" if plan else "Planning the search"
+    if node == "gather_postings":
+        return f"Fetched {len(u.get('postings') or [])} postings"
+    if node == "broaden_search":
+        return "Too few postings — widening the search"
+    if node == "analyse_batch":
+        return f"Reading postings, batch {counts.get(node, 1)}"
+    if node == "merge_findings":
+        a = u.get("analysis")
+        return f"{a.relevant_postings} relevant of {a.total_analysed} analysed" if a else "Merging findings"
+    if node == "write_brief":
+        return "Writing the brief"
+    return ""
+
+
 def reset() -> None:
-    for key in ("thread_id", "pending", "result", "request"):
+    for key in ("thread_id", "pending", "state", "request_text", "stage"):
         st.session_state.pop(key, None)
 
 
 # ---------------------------------------------------------------------------
-# Sidebar
+# Masthead
 # ---------------------------------------------------------------------------
 
-with st.sidebar:
-    st.subheader("Configuration")
-    st.caption(f"**Jobs provider:** `{settings.jobs_provider}`")
-    st.caption(f"**Model:** `{settings.llm_model}`")
-    st.caption(f"**Min postings:** {settings.min_postings} · **Batch:** {settings.batch_size}")
-    st.caption(f"**Broaden retries:** {settings.max_broaden_retries}")
-    st.caption(f"**Plan approval pause:** {'on' if settings.enable_plan_approval else 'off'}")
-    user_id = st.text_input("User id (for remembered preferences)", value="default")
-    st.divider()
-    if st.button("Start over", use_container_width=True):
-        reset()
-        st.rerun()
-    if st.session_state.get("thread_id"):
-        st.caption(f"thread_id: `{st.session_state['thread_id'][:8]}…`")
-
-st.title("Talent Market Scout")
-st.caption(
-    "Turns a hiring request into an evidence-backed market brief. "
-    "Pauses to ask you questions when the request is ambiguous."
+st.markdown(
+    f"""<div class="mast">
+      <h1>Talent Market Scout</h1>
+      <div class="cfg">{E(settings.jobs_provider)} &nbsp;/&nbsp; {E(settings.llm_model.split(':')[-1])}<br>
+      min {settings.min_postings} postings &nbsp;/&nbsp; batches of {settings.batch_size}</div>
+    </div>""",
+    unsafe_allow_html=True,
 )
 
-graph = get_graph()
+# ---------------------------------------------------------------------------
+# Stage 1 — the request
+# ---------------------------------------------------------------------------
 
-# ---------------------------------------------------------------------------
-# 1. Take the request
-# ---------------------------------------------------------------------------
+user_id = "default"
+
+EXAMPLES = {
+    "Data Analyst, Bangalore": "Clear request. Runs straight through.",
+    "Engineer, Texas": "Ambiguous. The agent stops and asks you two questions.",
+    "Quantum Computing Researcher, Pune": "Niche. Widens the search twice, then reports what little it found.",
+}
 
 if "thread_id" not in st.session_state:
-    with st.form("request_form"):
+    st.markdown(
+        '<p class="lede">Turn a hiring request into a market brief you can hand '
+        'to a client — with every figure traced back to the postings behind it.</p>',
+        unsafe_allow_html=True,
+    )
+    with st.form("request", clear_on_submit=False):
         request = st.text_input(
-            "Hiring request",
+            "Role and location",
             placeholder="Data Analyst, Bangalore",
-            help="Role and location. Add seniority or work mode if you have a preference.",
+            help="Add seniority or work mode if you have a preference.",
         )
-        examples = st.radio(
-            "Or try an example",
-            options=[
-                "—",
-                "Data Analyst, Bangalore",
-                "Engineer, Texas",
-                "Quantum Computing Researcher, Pune",
-            ],
-            horizontal=False,
-            help=(
-                "The first goes straight through. The second triggers the clarifying "
-                "pause. The third is a niche role that exercises the broaden-and-retry loop."
-            ),
+        example = st.selectbox(
+            "Or start from an example",
+            options=["—", *EXAMPLES],
+            format_func=lambda k: k if k == "—" else f"{k}  —  {EXAMPLES[k]}",
         )
-        submitted = st.form_submit_button("Build the brief", type="primary")
+        go = st.form_submit_button("Build the brief")
 
-    if submitted:
-        chosen = request.strip() or (examples if examples != "—" else "")
+    user_id = st.text_input(
+        "Who is this run for",
+        value="default",
+        help=(
+            "The agent remembers reporting currency per country between runs. "
+            "Use a different name to start from a clean slate."
+        ),
+    )
+
+    if go:
+        chosen = request.strip() or (example if example != "—" else "")
         if not chosen:
-            st.warning("Enter a hiring request, or pick an example.")
+            st.warning("Enter a role and location, or pick an example.")
             st.stop()
-        thread_id = str(uuid.uuid4())
-        st.session_state["thread_id"] = thread_id
-        st.session_state["request"] = chosen
-        config = {"configurable": {"thread_id": thread_id, "user_id": user_id}}
-        with st.spinner("Searching the market…"):
-            result = graph.invoke(
-                {"raw_request": chosen, "thread_user_id": user_id}, config=config
-            )
-        st.session_state["result"] = result
-        st.session_state["pending"] = (
-            result["__interrupt__"][0].value if "__interrupt__" in result else None
+        st.session_state["thread_id"] = str(uuid.uuid4())
+        st.session_state["request_text"] = chosen
+        st.session_state["user_id"] = user_id
+        cfg = {"configurable": {"thread_id": st.session_state["thread_id"], "user_id": user_id}}
+        state, pending = run_graph(
+            {"raw_request": chosen, "thread_user_id": user_id}, cfg
         )
+        st.session_state["state"] = state
+        st.session_state["pending"] = pending
         st.rerun()
     st.stop()
 
 config = {
-    "configurable": {"thread_id": st.session_state["thread_id"], "user_id": user_id}
+    "configurable": {
+        "thread_id": st.session_state["thread_id"],
+        "user_id": st.session_state.get("user_id", "default"),
+    }
 }
-st.info(f"Request: **{st.session_state.get('request', '')}**")
 
 # ---------------------------------------------------------------------------
-# 2. Handle a pause
+# Stage 2 — the pause
 # ---------------------------------------------------------------------------
 
 pending = st.session_state.get("pending")
 
 if pending and pending.get("type") == "clarifying_questions":
-    st.warning(pending.get("reason", "The agent needs clarification."))
-    with st.form("clarify_form"):
+    render_rail(st, 0, 1, f'Request: {st.session_state.get("request_text", "")}')
+    st.markdown(
+        f"""<div class="ask">
+          <p class="ttl">The agent stopped to ask</p>
+          <p class="why">{E(pending.get("reason", ""))}</p>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    with st.form("clarify"):
         answers: dict[str, str] = {}
-        for question in pending.get("questions", []):
-            suggestions = question.get("suggested_answers") or []
-            label = question["question"]
+        for q in pending.get("questions", []):
+            st.markdown(f'<p class="qhead">{E(q["question"])}</p>', unsafe_allow_html=True)
+            if q.get("why"):
+                st.markdown(f'<p class="qwhy">{E(q["why"])}</p>', unsafe_allow_html=True)
+            suggestions = [s for s in (q.get("suggested_answers") or []) if s]
             if suggestions:
-                picked = st.selectbox(
-                    label,
-                    options=[*suggestions, "Other (type below)"],
-                    help=question.get("why"),
-                    key=f"sel_{question['id']}",
+                pick = st.radio(
+                    q["question"],
+                    options=[*suggestions, "Something else"],
+                    horizontal=True,
+                    key=f"r_{q['id']}",
+                    label_visibility="collapsed",
                 )
                 typed = st.text_input(
-                    "…or type your own",
-                    key=f"txt_{question['id']}",
+                    "Your answer",
+                    key=f"t_{q['id']}",
                     label_visibility="collapsed",
-                    placeholder="Type a different answer",
+                    placeholder="Type your own answer",
                 )
-                answers[question["id"]] = typed.strip() or (
-                    "" if picked.startswith("Other") else picked
-                )
+                answers[q["id"]] = typed.strip() or ("" if pick == "Something else" else pick)
             else:
-                answers[question["id"]] = st.text_input(
-                    label, help=question.get("why"), key=f"txt_{question['id']}"
+                answers[q["id"]] = st.text_input(
+                    q["question"], key=f"t_{q['id']}", label_visibility="collapsed"
                 ).strip()
-        resume = st.form_submit_button("Continue", type="primary")
+        st.markdown("")
+        resume = st.form_submit_button("Continue the run")
+
+    st.caption(
+        "Leave an answer blank and the agent takes the broadest reading, then records "
+        "that assumption in the brief."
+    )
 
     if resume:
-        with st.spinner("Resuming where the agent paused…"):
-            result = graph.invoke(Command(resume=answers), config=config)
-        st.session_state["result"] = result
-        st.session_state["pending"] = (
-            result["__interrupt__"][0].value if "__interrupt__" in result else None
-        )
+        state, nxt = run_graph(Command(resume=answers), config)
+        st.session_state["state"] = state
+        st.session_state["pending"] = nxt
         st.rerun()
     st.stop()
 
 if pending and pending.get("type") == "plan_approval":
-    st.warning("Review the search plan before the agent spends API calls on it.")
+    render_rail(st, 1, 2, f'Request: {st.session_state.get("request_text", "")}')
     plan = pending.get("plan", {})
-    with st.form("plan_form"):
+    st.markdown(
+        f"""<div class="ask">
+          <p class="ttl">Approve the search before it runs</p>
+          <p class="why">{E(plan.get("rationale", ""))}</p>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+    with st.form("plan"):
         titles = st.text_input(
-            "Title variants (comma separated)", value=", ".join(plan.get("title_variants", []))
+            "Job titles to search", value=", ".join(plan.get("title_variants", []))
         )
-        location = st.text_input("Location", value=plan.get("location_query", ""))
-        days = st.number_input(
-            "Days old", min_value=1, max_value=365, value=int(plan.get("days_old", 30))
+        col_a, col_b = st.columns([2, 1])
+        location = col_a.text_input("Location", value=plan.get("location_query", ""))
+        days = col_b.number_input(
+            "Posted within (days)", min_value=1, max_value=365, value=int(plan.get("days_old", 30))
         )
-        st.caption(plan.get("rationale", ""))
-        col_a, col_b = st.columns(2)
-        approve = col_a.form_submit_button("Approve as-is", type="primary")
-        amend = col_b.form_submit_button("Use my edits")
+        c1, c2 = st.columns(2)
+        approve = c1.form_submit_button("Search as proposed")
+        amend = c2.form_submit_button("Search with my changes")
 
     if approve or amend:
         payload: dict = {"approved": True}
@@ -190,57 +460,214 @@ if pending and pending.get("type") == "plan_approval":
                 "location_query": location.strip(),
                 "days_old": int(days),
             }
-        with st.spinner("Fetching postings…"):
-            result = graph.invoke(Command(resume=payload), config=config)
-        st.session_state["result"] = result
-        st.session_state["pending"] = (
-            result["__interrupt__"][0].value if "__interrupt__" in result else None
-        )
+        state, nxt = run_graph(Command(resume=payload), config)
+        st.session_state["state"] = state
+        st.session_state["pending"] = nxt
         st.rerun()
     st.stop()
 
 # ---------------------------------------------------------------------------
-# 3. Show the brief
+# Stage 3 — the brief
 # ---------------------------------------------------------------------------
 
-result = st.session_state.get("result") or {}
-brief = result.get("brief")
-markdown = result.get("brief_markdown", "")
+state = st.session_state.get("state") or {}
+brief: MarketBrief | None = state.get("brief")
+markdown = state.get("brief_markdown", "")
 
 if brief is None:
-    st.error("No brief was produced. See the run log below.")
-else:
-    outlook = brief.hiring_outlook
-    colour = {"Favourable": "green", "Competitive": "orange", "Hard to fill": "red"}
-    st.subheader(f"{brief.role} — {brief.location}")
-    st.markdown(f":{colour.get(outlook.verdict, 'blue')}[**{outlook.verdict}**] — {outlook.reason}")
+    st.warning("No brief was produced for this request.")
+    with st.expander("Run log"):
+        for line in state.get("run_log", []):
+            st.text(line)
+    st.stop()
 
-    a = brief.analysis
-    if a:
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Relevant postings", a.relevant_postings)
-        c2.metric(
-            "Median pay",
-            f"{a.salary.currency or ''} {a.salary.median:,.0f}" if a.salary.median else "n/a",
-        )
-        c3.metric("Pay disclosure", f"{a.salary.disclosure_rate:.0%}")
+a = brief.analysis
+VCLASS = {"Favourable": "v-fav", "Competitive": "v-comp", "Hard to fill": "v-hard"}
 
-    tab_brief, tab_json, tab_log = st.tabs(["Brief", "JSON", "Run log"])
-    with tab_brief:
-        st.markdown(markdown)
-        st.download_button(
-            "Download brief.md", markdown, file_name="brief.md", mime="text/markdown"
+st.markdown(
+    f"""<div class="bhead">
+      <div>
+        <h2>{E(brief.role)} in {E(brief.location)}</h2>
+        <div class="date">Brief generated {brief.generated_on.isoformat()}</div>
+      </div>
+      <div class="verdict">
+        <div class="vl">Hiring outlook</div>
+        <div class="v {VCLASS.get(brief.hiring_outlook.verdict, '')}">
+          {E(brief.hiring_outlook.verdict)}</div>
+      </div>
+    </div>
+    <p class="vreason">{E(brief.hiring_outlook.reason)}</p>
+    <p class="summary">{E(brief.summary)}</p>""",
+    unsafe_allow_html=True,
+)
+
+# --- findings, each showing its own evidence base -------------------------
+if brief.insights:
+    base = max(a.relevant_postings, 1) if a else 1
+    rows = ['<div class="sechead">Findings</div>']
+    for ins in brief.insights:
+        pct = min(100, round(100 * ins.supporting_postings / base))
+        rows.append(
+            f'<div class="find c-{ins.confidence}">'
+            f'<p class="txt">{E(ins.statement)}</p>'
+            f'<div class="meta"><span class="tag">{E(ins.confidence)}</span>'
+            f'<span class="gauge"><span style="width:{pct}%"></span></span>'
+            f'<span class="base">{ins.supporting_postings:,} of {base:,} postings</span>'
+            f'</div></div>'
         )
-    with tab_json:
-        payload = brief.model_dump_json(indent=2)
-        st.code(payload, language="json")
-        st.download_button(
-            "Download brief.json", payload, file_name="brief.json", mime="application/json"
+    st.markdown("".join(rows), unsafe_allow_html=True)
+    st.markdown(
+        '<p class="foot">The bar is the share of analysed postings behind each finding. '
+        'Confidence is set from that count and its share, not from the wording.</p>',
+        unsafe_allow_html=True,
+    )
+
+# --- recommendations ------------------------------------------------------
+rec = brief.recommendations
+st.markdown('<div class="sechead" style="margin-top:2rem">What to do with it</div>',
+            unsafe_allow_html=True)
+band = (
+    f"{rec.salary_currency or ''} {rec.salary_band_low:,.0f} – {rec.salary_band_high:,.0f}"
+    if rec.salary_band_low is not None and rec.salary_band_high is not None
+    else "Not enough disclosed pay to quote a band"
+)
+rec_rows = [
+    f'<div class="kv"><span class="k">Advertise it as</span><span class="v">{E(rec.suggested_job_title)}</span></div>',
+    f'<div class="kv"><span class="k">Salary band, per year</span><span class="v">{E(band)}</span></div>',
+]
+if rec.lead_skills:
+    rec_rows.append(
+        f'<div class="kv"><span class="k">Lead the advert with</span>'
+        f'<span class="v">{E(", ".join(rec.lead_skills))}</span></div>'
+    )
+st.markdown("".join(rec_rows), unsafe_allow_html=True)
+for note in rec.notes:
+    st.markdown(f'<p class="foot">{E(note)}</p>', unsafe_allow_html=True)
+
+# --- evidence -------------------------------------------------------------
+if a:
+    st.markdown('<div class="sechead" style="margin-top:2rem">Evidence</div>',
+                unsafe_allow_html=True)
+    left, right = st.columns(2, gap="large")
+
+    with left:
+        st.markdown("**Demand**")
+        kv = [
+            ("Relevant postings", f"{a.relevant_postings:,} of {a.total_analysed:,} analysed"),
+            ("Distinct employers", f"{a.distinct_employers:,}"),
+        ]
+        if a.recency_days_median is not None:
+            kv.append(("Median posting age", f"{a.recency_days_median:.0f} days"))
+        if a.top_employers:
+            kv.append(("Most active", f"{a.top_employers[0].employer} ({a.top_employers[0].postings})"))
+        st.markdown(
+            "".join(
+                f'<div class="kv"><span class="k">{E(k)}</span><span class="v">{E(v)}</span></div>'
+                for k, v in kv
+            ),
+            unsafe_allow_html=True,
         )
-    with tab_log:
-        for line in result.get("run_log", []):
-            st.text(f"• {line}")
-        if result.get("tool_calls_made"):
-            st.caption("Jobs API tool calls")
-            for call in result["tool_calls_made"]:
-                st.text(f"  → {call}")
+
+    with right:
+        st.markdown("**Pay**")
+        s = a.salary
+        kv = []
+        if s.median is not None:
+            cur = f"{s.currency} " if s.currency else ""
+            kv.append(("Median, per year", f"{cur}{s.median:,.0f}"))
+            if s.p25 is not None and s.p75 is not None:
+                kv.append(("Middle 50%", f"{cur}{s.p25:,.0f} – {s.p75:,.0f}"))
+        else:
+            kv.append(("Median, per year", "Not disclosed"))
+        kv.append(
+            ("Employers disclosing", f"{s.disclosed_postings:,} of {a.relevant_postings:,} ({s.disclosure_rate:.0%})")
+        )
+        if a.predicted_salaries_ignored:
+            kv.append(("API estimates excluded", f"{a.predicted_salaries_ignored:,}"))
+        st.markdown(
+            "".join(
+                f'<div class="kv"><span class="k">{E(k)}</span><span class="v">{E(v)}</span></div>'
+                for k, v in kv
+            ),
+            unsafe_allow_html=True,
+        )
+
+    # skills, as a measure rather than a table
+    if a.top_skills:
+        st.markdown("")
+        st.markdown("**Most requested skills**")
+        top = a.top_skills[:10]
+        widest = max((s.share for s in top), default=1) or 1
+        st.markdown(
+            "".join(
+                f'<div class="skill"><span class="nm">{E(s.skill)}</span>'
+                f'<span class="tr"><span class="fl" style="display:block;'
+                f'width:{max(2, round(100 * s.share / widest))}%"></span></span>'
+                f'<span class="pc">{s.share:.0%}</span></div>'
+                for s in top
+            ),
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<p class="foot">Counted once per posting, over the '
+            f'{a.postings_naming_skills:,} postings that named at least one skill. '
+            f'The jobs API returns truncated snippets for most adverts, so these shares '
+            f'are floors, not estimates.</p>',
+            unsafe_allow_html=True,
+        )
+
+# --- the audit trail ------------------------------------------------------
+rn = brief.run_notes
+st.markdown('<div class="sechead" style="margin-top:2rem">How this was produced</div>',
+            unsafe_allow_html=True)
+
+if rn.questions_asked:
+    with st.expander(f"Questions the agent asked ({len(rn.questions_asked)})", expanded=False):
+        for q, ans in zip(rn.questions_asked, rn.answers_given + [""] * len(rn.questions_asked)):
+            st.markdown(f"**{q}**")
+            st.markdown(ans.split(": ", 1)[-1] if ans else "_no answer given_")
+
+if rn.excluded_examples:
+    with st.expander(
+        f"Postings excluded as off-role ({brief.analysis.irrelevant_postings if brief.analysis else 0})"
+    ):
+        st.caption("A sample, so the agent's relevance judgement can be checked rather than trusted.")
+        st.markdown(
+            "".join(f'<div class="excl">{E(x)}</div>' for x in rn.excluded_examples),
+            unsafe_allow_html=True,
+        )
+
+with st.expander("Assumptions and data quality"):
+    items = [*rn.assumptions, *rn.data_quality_warnings, *rn.broadened]
+    if items:
+        for item in items:
+            st.markdown(f"- {item}")
+    else:
+        st.markdown("_No assumptions were needed._")
+    st.caption(
+        f"{rn.postings_fetched:,} postings fetched over {rn.fetch_attempts} "
+        f"search attempt(s); {rn.postings_analysed:,} analysed."
+    )
+    if rn.errors:
+        st.markdown("**Errors handled during the run**")
+        for err in rn.errors:
+            st.markdown(f"- {err}")
+
+with st.expander("Graph run log"):
+    for line in state.get("run_log", []):
+        st.text(line)
+    if state.get("tool_calls_made"):
+        st.markdown("**Jobs API calls**")
+        for call in state["tool_calls_made"]:
+            st.text(call)
+
+# --- take it away ---------------------------------------------------------
+st.markdown("")
+c1, c2, c3 = st.columns([1, 1, 2])
+c1.download_button("Markdown", markdown, file_name="market-brief.md", mime="text/markdown")
+c2.download_button(
+    "JSON", brief.model_dump_json(indent=2), file_name="market-brief.json", mime="application/json"
+)
+if c3.button("Start a new brief", use_container_width=True):
+    reset()
+    st.rerun()

@@ -1,0 +1,12 @@
+# Widget accents are set here rather than fought with CSS, so Streamlit's own
+# controls (radios, focus rings, spinners) match the brief's palette.
+[theme]
+base = "light"
+primaryColor = "#2e4a7d"
+backgroundColor = "#fbfbf9"
+secondaryBackgroundColor = "#f3f3ee"
+textColor = "#15181d"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false

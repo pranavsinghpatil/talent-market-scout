@@ -343,15 +343,20 @@ def build_insights(analysis: MergedAnalysis) -> list[dict]:
     total = analysis.relevant_postings
 
     # 1. Demand
-    age = (
-        f", with a median age of {analysis.recency_days_median:.0f} days"
-        if analysis.recency_days_median is not None
-        else ", though posting dates were largely unavailable"
-    )
+    if total == 0:
+        age = ""
+    elif analysis.recency_days_median is not None:
+        age = f", with a median age of {analysis.recency_days_median:.0f} days"
+    else:
+        age = ", though posting dates were largely unavailable"
     out.append(
         {
             "id": "demand",
-            "statement": f"{total:,} relevant postings are live{age}.",
+            "statement": (
+                "No relevant postings were found for this role and location."
+                if total == 0
+                else f"{total:,} relevant postings are live{age}."
+            ),
             "confidence": volume_confidence(total, max(total, 1)),
             "supporting_postings": total,
             "basis": "relevant posting count and median age",
