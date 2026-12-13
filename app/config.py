@@ -40,6 +40,9 @@ class Settings:
     adzuna_results_per_page: int = 50  # API maximum
     http_timeout_s: float = 20.0
     http_max_attempts: int = 4  # 1 try + 3 retries with backoff
+    # Hard ceiling on jobs-API calls for one run. A niche role that returns
+    # nothing can otherwise spend 30+ calls broadening into an empty market.
+    max_tool_calls_per_run: int = 12
 
     # --- search / analysis volumes ----------------------------------------
     min_postings: int = _int("MIN_POSTINGS", 25)

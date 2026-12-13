@@ -10,6 +10,7 @@ from app.schemas import (
     SalarySummary,
     SkillCount,
 )
+from app.schemas import EmployerCount
 from app.scoring import (
     build_insights,
     hiring_outlook,
@@ -66,6 +67,7 @@ def _analysis(**kwargs) -> MergedAnalysis:
         postings_last_7_days=5,
         distinct_employers=12,
         postings_with_usable_text=100,
+        postings_naming_skills=100,
         employer_concentration=0.10,
         salary=SalarySummary(disclosed_postings=50, disclosure_rate=0.50, median=900_000),
     )
@@ -257,6 +259,7 @@ def test_every_insight_carries_a_support_count() -> None:
     insights = build_insights(_analysis())
     assert insights
     for insight in insights:
+        assert insight["id"]
         assert "supporting_postings" in insight
         assert isinstance(insight["supporting_postings"], int)
         assert insight["confidence"] in {"High", "Medium", "Low"}
@@ -282,11 +285,12 @@ def _snippet(pid: str, company: str = "Acme", title: str = "Data Analyst") -> Po
     )
 
 
-def test_skill_share_excludes_snippet_only_postings_from_the_denominator() -> None:
+def test_skill_share_is_over_postings_that_named_a_skill() -> None:
     """The regression: SQL showed as 11% because 26 of 37 adverts had no text.
 
-    A posting that was never given room to mention a skill must not count
-    against that skill's share.
+    Adzuna returns a snippet for most adverts, so most postings never had room
+    to name anything. Those must not sit in the denominator dragging every
+    share down -- but the dimension must not vanish either.
     """
     postings = [_long("a"), _long("b", title="Data Analyst B")] + [
         _snippet(str(i), title=f"Data Analyst {i}") for i in range(10)
@@ -297,11 +301,37 @@ def test_skill_share_excludes_snippet_only_postings_from_the_denominator() -> No
     analysis, warnings = merge_batches([BatchFindings(facts=facts)], postings)
 
     assert analysis.relevant_postings == 12
-    assert analysis.postings_with_usable_text == 2
+    assert analysis.postings_naming_skills == 2
     sql = next(s for s in analysis.top_skills if s.skill == "SQL")
     assert sql.postings == 2
-    assert sql.share == 1.0, "2 of the 2 readable postings, not 2 of 12"
-    assert any("truncated snippet" in w for w in warnings)
+    assert sql.share == 1.0, "2 of the 2 postings that named a skill, not 2 of 12"
+    assert any("named no skills" in w for w in warnings)
+
+
+def test_a_snippet_that_names_a_skill_still_counts() -> None:
+    """The failure this guards: excluding every snippet removed the dimension
+    entirely, and a live run reported '0 of 127' postings with usable text."""
+    postings = [_snippet(str(i), title=f"Data Analyst {i}") for i in range(5)]
+    facts = [_facts(str(i), skills=["SQL"] if i < 3 else []) for i in range(5)]
+    analysis, _ = merge_batches([BatchFindings(facts=facts)], postings)
+
+    assert analysis.postings_with_usable_text == 0, "every posting is a snippet"
+    assert analysis.postings_naming_skills == 3
+    assert analysis.top_skills, "the skills dimension must survive snippet-only data"
+    assert analysis.top_skills[0].share == 1.0
+
+
+def test_a_market_with_no_skills_at_all_says_so() -> None:
+    postings = [_snippet(str(i), title=f"Data Analyst {i}") for i in range(5)]
+    facts = [_facts(str(i), skills=[]) for i in range(5)]
+    analysis, _ = merge_batches([BatchFindings(facts=facts)], postings)
+
+    assert analysis.postings_naming_skills == 0
+    assert analysis.top_skills == []
+    skills = [i for i in build_insights(analysis) if i["id"] == "skills"]
+    assert skills, "the brief must say it has no skill data, not omit the section"
+    assert skills[0]["confidence"] == "Low"
+    assert skills[0]["supporting_postings"] == 0
 
 
 def test_predicted_salaries_are_not_counted_as_disclosed() -> None:
@@ -348,9 +378,66 @@ def test_skill_insight_names_its_denominator() -> None:
     """A share is meaningless without the base it was computed over."""
     analysis = _analysis(
         relevant_postings=37,
-        postings_with_usable_text=11,
+        postings_naming_skills=11,
         top_skills=[SkillCount(skill="SQL", postings=4, share=4 / 11)],
     )
-    skills = [i for i in build_insights(analysis) if "skills" in i["statement"]]
+    skills = [i for i in build_insights(analysis) if i["id"] == "skills"]
     assert skills, "a brief must say something about skills"
-    assert "11 postings with a full description" in skills[0]["statement"]
+    assert "11 postings that named any skill" in skills[0]["statement"]
+
+
+# --- insight identity: the bug that mislabelled a pay figure "Low, 0 postings" ---
+
+
+def test_every_insight_has_a_stable_unique_id() -> None:
+    analysis = _analysis(
+        top_skills=[SkillCount(skill="SQL", postings=60, share=0.6)],
+        postings_naming_skills=100,
+        top_employers=[EmployerCount(employer="Acme", postings=12)],
+    )
+    ids = [i["id"] for i in build_insights(analysis)]
+    assert ids, "there must be insights to identify"
+    assert len(ids) == len(set(ids)), f"ids must be unique, got {ids}"
+    assert set(ids) <= {"demand", "employers", "skills", "pay", "work_mode"}
+
+
+def test_figures_in_statements_are_preformatted_not_raw_floats() -> None:
+    """The model copies these strings verbatim, so they must already read well."""
+    analysis = _analysis(
+        relevant_postings=1270,
+        recency_days_median=11.0,
+        salary=SalarySummary(
+            currency="INR", median=1_500_000.0, p25=1_100_000.0, p75=1_900_000.0,
+            disclosed_postings=9, disclosure_rate=0.0709,
+        ),
+    )
+    text = " ".join(i["statement"] for i in build_insights(analysis))
+    assert "1,270" in text and "1,500,000" in text
+    assert "1500000.0" not in text and "11.0 days" not in text
+    assert "7.09" not in text, "a rate should render as 7%, not 7.09 percent"
+
+
+# --- employer name variants ---
+
+
+def test_employer_name_variants_are_merged() -> None:
+    """A live run reported 'Oracle (6)' and 'Oracle Corporation (5)' separately."""
+    names = ["Oracle", "Oracle Corporation", "Oracle", "Acme Ltd", "Acme"]
+    postings = [
+        _long(str(i), company=c, title=f"Data Analyst {i}") for i, c in enumerate(names)
+    ]
+    batches = [BatchFindings(facts=[_facts(p.id) for p in postings])]
+    analysis, _ = merge_batches(batches, postings)
+
+    assert analysis.distinct_employers == 2, analysis.top_employers
+    top = {e.employer: e.postings for e in analysis.top_employers}
+    assert max(top.values()) == 3
+
+
+def test_empty_market_reports_no_pay_caveat() -> None:
+    """'0% of postings disclose pay' is not a finding about an empty market."""
+    analysis = _analysis(
+        relevant_postings=0,
+        salary=SalarySummary(disclosed_postings=0, disclosure_rate=0.0),
+    )
+    assert outlook_caveats(analysis) == []

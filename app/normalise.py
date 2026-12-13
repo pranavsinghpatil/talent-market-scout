@@ -102,6 +102,38 @@ def count_skills(per_posting_skills: Iterable[Iterable[str]], relevant_total: in
 
 
 # ---------------------------------------------------------------------------
+# Employers
+# ---------------------------------------------------------------------------
+
+# Legal and formatting suffixes that make one employer look like several.
+_EMPLOYER_SUFFIXES = (
+    "corporation", "corp", "incorporated", "inc", "limited", "ltd", "llc", "llp",
+    "plc", "pvt", "private", "gmbh", "sa", "bv", "ag", "co", "company", "group",
+    "holdings", "technologies", "technology", "solutions", "services", "india",
+)
+
+
+def canonical_employer(raw: str | None) -> str:
+    """Collapse employer name variants onto one label.
+
+    A live run reported "Oracle (6)" and "Oracle Corporation (5)" as two
+    employers, which both understates concentration and inflates the distinct
+    count the hiring outlook depends on.
+
+    The employer's own spelling is preserved -- only trailing legal and filler
+    suffixes are dropped -- so "eBay" and "BigCo" survive intact.
+    """
+    if not raw:
+        return ""
+    words = raw.split()
+    norm = [_PUNCT.sub("", w.lower()) for w in words]
+    while len(words) > 1 and norm[-1] in _EMPLOYER_SUFFIXES:
+        words.pop()
+        norm.pop()
+    return " ".join(words).strip(" ,.-") or " ".join(raw.split())
+
+
+# ---------------------------------------------------------------------------
 # Salary
 # ---------------------------------------------------------------------------
 

@@ -19,7 +19,14 @@ import statistics
 from collections import Counter
 
 from app.config import settings
-from app.normalise import count_skills, days_since, looks_truncated, summarise_salaries
+from app.normalise import (
+    canonical_employer,
+    canonical_skill,
+    count_skills,
+    days_since,
+    looks_truncated,
+    summarise_salaries,
+)
 from app.schemas import (
     BatchFindings,
     Confidence,
@@ -88,11 +95,14 @@ def merge_batches(
         )
 
     # --- employers --------------------------------------------------------
+    # "Oracle" and "Oracle Corporation" are one employer. Same class of problem
+    # as the skill variants the brief asks us to merge.
     employer_tally = Counter(
-        (by_id[f.posting_id].company or "Unknown").strip()
+        canonical_employer(by_id[f.posting_id].company)
         for f in relevant
         if by_id[f.posting_id].company
     )
+    employer_tally.pop("", None)
     employer_tally.pop("Unknown", None)
     top_employers = [EmployerCount(employer=name, postings=n) for name, n in employer_tally.most_common(8)]
     distinct_employers = len(employer_tally)
@@ -110,23 +120,23 @@ def merge_batches(
         warnings.append("No posting carried a usable date, so recency figures are omitted.")
 
     # --- skills -----------------------------------------------------------
-    # Only postings with real text can contribute skills, so only those form the
-    # denominator. Including snippet-only adverts would divide every skill by
-    # postings that never had room to mention it.
-    with_text = [f for f in relevant if not looks_truncated(by_id[f.posting_id])]
-    usable_text_total = len(with_text)
-    snippet_only = relevant_total - usable_text_total
-    if snippet_only:
+    # The base is the postings that yielded a skill, not all relevant postings.
+    # Adzuna returns a snippet for most adverts, so the majority never had the
+    # text to name anything; counting them would divide every skill by postings
+    # that could not have contributed.
+    usable_text_total = sum(1 for f in relevant if not looks_truncated(by_id[f.posting_id]))
+    naming = [f for f in relevant if any(canonical_skill(sk) for sk in f.skills)]
+    skills_base = len(naming)
+    if skills_base < relevant_total:
         warnings.append(
-            f"{snippet_only} of {relevant_total} relevant postings returned only a "
-            f"truncated snippet from the jobs API. Skill shares are computed over the "
-            f"{usable_text_total} postings with full text and are floors, not estimates."
+            f"{relevant_total - skills_base} of {relevant_total} relevant postings named no "
+            f"skills, mostly because the jobs API returned a truncated snippet "
+            f"({relevant_total - usable_text_total} were snippets). Skill shares are over "
+            f"the {skills_base} postings that did name one, and are floors, not estimates."
         )
     top_skills = [
         SkillCount(skill=skill, postings=n, share=share)
-        for skill, n, share in count_skills(
-            (f.skills for f in with_text), max(usable_text_total, 1)
-        )[:15]
+        for skill, n, share in count_skills((f.skills for f in naming), max(skills_base, 1))[:15]
     ]
 
     # --- compensation ------------------------------------------------------
@@ -159,6 +169,7 @@ def merge_batches(
         relevant_postings=relevant_total,
         irrelevant_postings=irrelevant_count,
         postings_with_usable_text=usable_text_total,
+        postings_naming_skills=skills_base,
         excluded_examples=excluded_examples,
         predicted_salaries_ignored=predicted_ignored,
         recency_days_median=recency_median,
@@ -285,6 +296,10 @@ def hiring_outlook(analysis: MergedAnalysis) -> tuple[Outlook, list[str]]:
 def outlook_caveats(analysis: MergedAnalysis) -> list[str]:
     """Facts reported next to the verdict that deliberately do not change it."""
     out: list[str] = []
+    if analysis.relevant_postings == 0:
+        # "0% of postings disclose pay" is not a finding about a market with no
+        # postings in it.
+        return out
     if analysis.salary.disclosure_rate < 0.20:
         out.append(
             f"only {analysis.salary.disclosure_rate:.0%} of postings disclose pay, so ad "
@@ -316,39 +331,43 @@ def outlook_with_reason(analysis: MergedAnalysis, model_reason: str | None = Non
 def build_insights(analysis: MergedAnalysis) -> list[dict]:
     """Derive the factual backbone of each insight.
 
-    Returns dicts of {statement, confidence, supporting_postings, basis}. The
-    LLM may rewrite ``statement`` for readability, but confidence and support
-    counts come from here and are not negotiable.
+    Returns dicts of {id, statement, confidence, supporting_postings, basis}.
+    The ``id`` is what binds a statement to its confidence tag and support count
+    when the model rewords it -- see ``app/nodes/brief.py``.
+
+    Every figure is pre-formatted here, with thousands separators and no stray
+    decimals, so the model has a clean string to copy rather than a raw float to
+    re-render as "INR 1500000.0".
     """
     out: list[dict] = []
     total = analysis.relevant_postings
 
     # 1. Demand
+    age = (
+        f", with a median age of {analysis.recency_days_median:.0f} days"
+        if analysis.recency_days_median is not None
+        else ", though posting dates were largely unavailable"
+    )
     out.append(
         {
-            "statement": (
-                f"{total} relevant postings are live, "
-                + (
-                    f"with a median age of {analysis.recency_days_median:.0f} days"
-                    if analysis.recency_days_median is not None
-                    else "though posting dates were largely unavailable"
-                )
-                + "."
-            ),
+            "id": "demand",
+            "statement": f"{total:,} relevant postings are live{age}.",
             "confidence": volume_confidence(total, max(total, 1)),
             "supporting_postings": total,
             "basis": "relevant posting count and median age",
         }
     )
 
-    # 2. Top employers
+    # 2. Employers
     if analysis.top_employers:
         top = analysis.top_employers[0]
         out.append(
             {
+                "id": "employers",
                 "statement": (
-                    f"{top.employer} is the most active employer with {top.postings} postings, "
-                    f"{analysis.employer_concentration:.0%} of the market."
+                    f"Demand is spread across {analysis.distinct_employers:,} distinct "
+                    f"employers; the most active is {top.employer} with {top.postings:,} "
+                    f"postings ({analysis.employer_concentration:.0%} of the market)."
                 ),
                 "confidence": volume_confidence(top.postings, total),
                 "supporting_postings": top.postings,
@@ -357,67 +376,67 @@ def build_insights(analysis: MergedAnalysis) -> list[dict]:
         )
 
     # 3. Skills
-    if not analysis.top_skills and analysis.relevant_postings:
+    base = analysis.postings_naming_skills
+    if analysis.top_skills and base:
+        lead = analysis.top_skills[0]
+        named = ", ".join(s.skill for s in analysis.top_skills[:3])
         out.append(
             {
+                "id": "skills",
                 "statement": (
-                    f"No skill ranking can be given: every one of the {total} relevant "
-                    f"postings came back as a truncated snippet, with no requirements text "
-                    f"to read."
-                    if analysis.postings_with_usable_text == 0
-                    else f"No skills were named in the {total} relevant postings."
+                    f"The most requested skills are {named}; {lead.skill} appears in "
+                    f"{lead.postings:,} of the {base:,} postings that named any skill "
+                    f"({lead.share:.0%})."
+                ),
+                "confidence": volume_confidence(lead.postings, base),
+                "supporting_postings": lead.postings,
+                "basis": f"skill frequency across {base:,} postings that named a skill",
+            }
+        )
+    elif total:
+        out.append(
+            {
+                "id": "skills",
+                "statement": (
+                    f"No skill ranking can be given: none of the {total:,} relevant postings "
+                    f"named a skill, because the jobs API returned only truncated snippets "
+                    f"with no requirements text."
                 ),
                 "confidence": "Low",
                 "supporting_postings": 0,
-                "basis": "postings with a readable description",
-            }
-        )
-    if analysis.top_skills:
-        lead = analysis.top_skills[0]
-        named = ", ".join(s.skill for s in analysis.top_skills[:3])
-        denom = analysis.postings_with_usable_text or total
-        out.append(
-            {
-                "statement": (
-                    f"The most requested skills are {named}; "
-                    f"{lead.skill} appears in {lead.postings} of the {denom} postings "
-                    f"with a full description ({lead.share:.0%})."
-                ),
-                "confidence": volume_confidence(lead.postings, denom),
-                "supporting_postings": lead.postings,
-                "basis": f"skill frequency across {denom} postings with full text",
+                "basis": "postings that named at least one skill",
             }
         )
 
     # 4. Compensation
     sal = analysis.salary
     if sal.median is not None:
-        cur = sal.currency or ""
-        # p25/p75 collapse to the median when only one figure was disclosed.
+        cur = f"{sal.currency} " if sal.currency else ""
         spread = (
-            f" (middle 50%: {sal.p25:,.0f}-{sal.p75:,.0f})"
+            f" (middle 50%: {cur}{sal.p25:,.0f} to {cur}{sal.p75:,.0f})"
             if sal.p25 is not None and sal.p75 is not None
             else ""
         )
         out.append(
             {
+                "id": "pay",
                 "statement": (
-                    f"Median advertised pay is {cur} {sal.median:,.0f} per year"
-                    f"{spread}, "
-                    f"from the {sal.disclosed_postings} postings that disclose pay "
-                    f"({sal.disclosure_rate:.0%})."
+                    f"Median advertised pay is {cur}{sal.median:,.0f} per year{spread}, "
+                    f"from the {sal.disclosed_postings:,} of {total:,} postings that disclose "
+                    f"pay ({sal.disclosure_rate:.0%})."
                 ),
                 "confidence": salary_confidence(sal.disclosed_postings, sal.disclosure_rate),
                 "supporting_postings": sal.disclosed_postings,
-                "basis": "annualised midpoint of disclosed salary ranges",
+                "basis": "annualised midpoint of employer-stated salary ranges",
             }
         )
     else:
         out.append(
             {
+                "id": "pay",
                 "statement": (
-                    f"No usable pay data: none of the {total} relevant postings disclosed a salary, "
-                    f"so no band can be quoted from this evidence."
+                    f"No usable pay data: none of the {total:,} relevant postings disclosed a "
+                    f"salary, so no band can be quoted from this evidence."
                 ),
                 "confidence": "Low",
                 "supporting_postings": 0,
@@ -432,7 +451,8 @@ def build_insights(analysis: MergedAnalysis) -> list[dict]:
         if count / total >= 0.25:
             out.append(
                 {
-                    "statement": f"{count} of {total} postings are {mode} ({count / total:.0%}).",
+                    "id": "work_mode",
+                    "statement": f"{count:,} of {total:,} postings are {mode} ({count / total:.0%}).",
                     "confidence": volume_confidence(count, total),
                     "supporting_postings": count,
                     "basis": "work-mode classification",

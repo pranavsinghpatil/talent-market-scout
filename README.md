@@ -71,7 +71,7 @@ JOBS_PROVIDER=mock
 ```bash
 python cli.py "Data Analyst, Bangalore"      # runs straight through
 python cli.py "Engineer, Texas"              # pauses and asks you two questions
-pytest -q                                     # 65 tests, no network needed
+pytest -q                                     # 71 tests, no network needed
 ```
 
 `stub:offline` is a regex-based [test double](app/stub_llm.py), not an LLM. It
@@ -354,7 +354,7 @@ For a real deployment, swap in `SqliteSaver` or `PostgresSaver`.
 pytest -q
 ```
 
-65 tests, no network and no keys required. They cover skill-variant merging,
+71 tests, no network and no keys required. They cover skill-variant merging,
 salary annualisation and the implausible-figure guard, confidence thresholds in
 both directions, outlook scoring, the de-duplication reducer, both routing
 functions, and five full graph runs including pause-and-resume, a vague answer,
@@ -413,7 +413,7 @@ app/
 ui/streamlit_app.py  web UI that handles the pause
 cli.py               command-line runner
 scripts/             sample generation
-tests/               65 tests
+tests/               71 tests
 samples/             two required sample runs, plus a retry-loop run
 docs/                write-up and demo notes
 ```

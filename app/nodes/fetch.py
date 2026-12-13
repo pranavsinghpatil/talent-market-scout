@@ -138,6 +138,9 @@ def gather_postings(state: ScoutState) -> dict:
                 break
 
             for call in tool_calls:
+                if len(state.get("tool_calls_made") or []) + len(calls) >= settings.max_tool_calls_per_run:
+                    calls.append("(jobs-API call ceiling reached for this run)")
+                    break
                 args = dict(call.get("args") or {})
                 title = str(args.get("title") or plan.title_variants[0])
                 postings, error = fetch_postings(

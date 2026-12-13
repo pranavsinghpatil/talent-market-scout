@@ -116,26 +116,35 @@ point: both were invisible against mock data.
    and high concentration is the opposite. Those are now reported as caveats
    rather than scored. The deeper issue remains: this pipeline measures demand
    and has no candidate-side data, so a supply-side verdict is an inference.
-4. **A jobs API that guesses pay is a trap I nearly fell into.** Adzuna returns
+4. **Binding generated prose to computed numbers is harder than it looks.** The
+   model rewords each finding for readability. I first zipped its sentences onto
+   the facts by position, and a live run produced a median salary tagged "Low
+   confidence, 0 postings" because the model had merged two findings and shifted
+   everything by a row. That one row destroys the whole premise of the design, and
+   no unit test over mock data would have caught it. Findings now carry ids, the
+   model returns its wording under the same id, and anything unmatched is
+   discarded. The general lesson is the uncomfortable one: the guarantee was in my
+   head, not in the code, until the data embarrassed it.
+5. **A jobs API that guesses pay is a trap I nearly fell into.** Adzuna returns
    `salary_min` and `salary_max` with a `salary_is_predicted` flag — its own
    estimate when the employer published nothing. Treating those as disclosed
    would have inflated the disclosure rate and turned the median into a model of
    a model, which is the worst failure available here because a CSM quotes that
    band to a client. Predicted figures are now filtered in Python rather than
    left to the prompt, and the count of exclusions is reported.
-5. **Advertised pay is not market pay, and the brief cannot correct for it.**
+6. **Advertised pay is not market pay, and the brief cannot correct for it.**
    The median is the midpoint of advertised bands from the minority who publish
    them. Publishers skew larger, more process-driven and more junior-heavy. The
    disclosure rate is reported so a reader can discount it, but a CSM quoting the
    band to a client is quoting a biased sample.
-6. **One jobs source.** Adzuna's coverage varies by country and city. A thin
+7. **One jobs source.** Adzuna's coverage varies by country and city. A thin
    result might be a thin market or thin coverage, and the agent cannot
    distinguish them.
-7. **Skill merging is a dictionary, not understanding.** An unseen variant
+8. **Skill merging is a dictionary, not understanding.** An unseen variant
    becomes its own entry and splits a count.
-8. **Annualisation assumes 2080 hours** — wrong for contract and shift roles.
-9. **In-memory checkpointing** loses an in-flight pause on restart.
-10. **The confidence thresholds are my judgement, not calibrated.** 25 postings
+9. **Annualisation assumes 2080 hours** — wrong for contract and shift roles.
+10. **In-memory checkpointing** loses an in-flight pause on restart.
+11. **The confidence thresholds are my judgement, not calibrated.** 25 postings
    and 50% share for "High" is defensible, but I have no ground truth saying a
    High-tagged insight is right more often than a Medium-tagged one.
 

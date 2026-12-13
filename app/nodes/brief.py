@@ -39,11 +39,14 @@ from app.state import ScoutState
 _BRIEF_SYSTEM = """You write a short talent-market brief for a customer success manager
 who will hand it to a paying client.
 
-You are given analysis data that has already been computed. Your job is wording only.
+You are given findings that have already been computed. Your job is wording only.
 
 Hard rules:
-- Every number you write must already appear in the analysis data. Never compute,
-  round differently, estimate or extrapolate a figure.
+- Copy every figure exactly as it is written in the finding you are rewording,
+  including thousands separators and currency codes. Never compute, re-round,
+  re-format, estimate or extrapolate a figure, and never introduce one.
+- Return one entry per finding id. Do not merge two findings, drop one, reorder
+  the meaning, or invent an id.
 - If the data says pay was not disclosed, say that plainly. Do not suggest a band.
 - No filler: avoid "in today's competitive landscape", "robust", "dynamic market".
 - Summary is 2-3 sentences. Each insight statement is one sentence under 30 words.
@@ -96,12 +99,13 @@ def write_brief(state: ScoutState) -> dict:
         }
 
     facts = build_insights(analysis)
+    state_errors: list[str] = []
+    top_skills_line = ", ".join(sk.skill for sk in analysis.top_skills[:6]) or "none"
     band_low, band_high, band_currency = recommended_band(analysis)
     outlook_verdict, outlook_signals = hiring_outlook(analysis)
 
-    analysis_payload = analysis.model_dump_json(indent=2, exclude={"seniority_mix", "work_mode_mix"})
     factual_statements = "\n".join(
-        f"- [{f['confidence']}, {f['supporting_postings']} postings] {f['statement']}" for f in facts
+        f"- id={f['id']} | {f['statement']}" for f in facts
     )
 
     narrative: BriefNarrative | None = None
@@ -117,9 +121,10 @@ def write_brief(state: ScoutState) -> dict:
                 f"Caveats to report but NOT to treat as reasons for the verdict: "
                 f"{'; '.join(outlook_caveats(analysis)) or 'none'}\n"
                 f"Recommended salary band from data: "
-                f"{band_currency or ''} {band_low}-{band_high}\n\n"
-                f"Computed analysis:\n{analysis_payload}\n\n"
-                f"Factual statements you should rephrase, keeping every figure identical:\n"
+                f"{band_currency or ''} {band_low}-{band_high}\n"
+                f"Top skills in the data, most frequent first: {top_skills_line}\n\n"
+                f"Findings to reword. Return one entry per id, keeping the id, and copy "
+                f"every figure exactly as written here:\n"
                 f"{factual_statements}"
             ),
         )
@@ -129,17 +134,24 @@ def write_brief(state: ScoutState) -> dict:
         narrative = None
 
     # --- insights: model wording, scoring's confidence and support ----------
-    insights: list[Insight] = []
-    statements = (narrative.insight_statements if narrative else None) or [f["statement"] for f in facts]
-    for i, fact in enumerate(facts):
-        statement = statements[i] if i < len(statements) else fact["statement"]
-        insights.append(
-            Insight(
-                statement=statement,
-                confidence=fact["confidence"],
-                supporting_postings=fact["supporting_postings"],
-                basis=fact["basis"],
-            )
+    # Matched by id. A sentence the model did not return, or returned under an
+    # id we never issued, falls back to the computed wording rather than being
+    # attached to the wrong numbers.
+    reworded = {r.id: r.statement for r in (narrative.insights if narrative else [])}
+    insights = [
+        Insight(
+            statement=reworded.get(fact["id"]) or fact["statement"],
+            confidence=fact["confidence"],
+            supporting_postings=fact["supporting_postings"],
+            basis=fact["basis"],
+        )
+        for fact in facts
+    ]
+    unmatched = set(reworded) - {f["id"] for f in facts}
+    if unmatched:
+        state_errors.append(
+            f"Model returned insight id(s) that were never issued and were discarded: "
+            f"{', '.join(sorted(unmatched))}"
         )
 
     # --- recommendations ----------------------------------------------------
@@ -221,7 +233,8 @@ def write_brief(state: ScoutState) -> dict:
             f"brief: {len(insights)} insight(s), outlook={outlook.verdict}"
             + ("" if narrative else " (narrative fell back to template wording)")
         ],
-        "errors": [] if narrative else ["Brief narrative generation failed; used template wording."],
+        "errors": state_errors
+        + ([] if narrative else ["Brief narrative generation failed; used template wording."]),
     }
 
 

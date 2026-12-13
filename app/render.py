@@ -90,10 +90,11 @@ def brief_to_markdown(brief: MarketBrief) -> str:
         lines.append(f"- Relevant postings: **{a.relevant_postings}** of {a.total_analysed} analysed")
         if a.irrelevant_postings:
             lines.append(f"- Rejected as off-role: {a.irrelevant_postings}")
-        if a.postings_with_usable_text < a.relevant_postings:
+        if a.relevant_postings:
             lines.append(
-                f"- With a full description (not a snippet): "
-                f"{a.postings_with_usable_text} of {a.relevant_postings}"
+                f"- Full descriptions (not API snippets): "
+                f"{a.postings_with_usable_text} of {a.relevant_postings}; "
+                f"{a.postings_naming_skills} postings named at least one skill"
             )
         if a.recency_days_median is not None:
             lines.append(
@@ -139,9 +140,9 @@ def brief_to_markdown(brief: MarketBrief) -> str:
                 lines.append(f"| {skill.skill} | {skill.postings} | {skill.share:.0%} |")
             lines.append("")
             lines.append(
-                f"<sub>Counted once per posting, over the "
-                f"{a.postings_with_usable_text or a.relevant_postings} postings with a full "
-                f"description; spelling variants merged. Shares are floors, not estimates.</sub>"
+                f"<sub>Counted once per posting, over the {a.postings_naming_skills} postings "
+                f"that named at least one skill; spelling variants merged. The jobs API "
+                f"returns truncated snippets, so these shares are floors, not estimates.</sub>"
             )
             lines.append("")
 

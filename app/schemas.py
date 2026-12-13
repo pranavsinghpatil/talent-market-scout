@@ -220,13 +220,13 @@ class SkillCount(BaseModel):
     skill: str
     postings: int
     share: float
-    """Share of postings whose description was long enough to read skills from.
+    """Share of the postings that named at least one skill.
 
     Deliberately NOT a share of all relevant postings. Adzuna's search endpoint
-    returns a truncated snippet for many adverts, and counting those in the
-    denominator silently divides every skill by postings that never had the text
-    to mention it -- which is how a live run reported SQL in 11% of Data Analyst
-    adverts. The denominator is reported alongside so the figure is readable.
+    returns a truncated snippet, so most adverts never had the text to mention a
+    skill at all; counting those in the denominator divides every skill by
+    postings that could not have contributed, which is how a live run reported
+    SQL in 11% of Data Analyst adverts. The base is reported next to the figure.
     """
 
 
@@ -253,6 +253,8 @@ class MergedAnalysis(BaseModel):
     irrelevant_postings: int
     postings_with_usable_text: int = 0
     """Relevant postings whose description was not a truncated snippet."""
+    postings_naming_skills: int = 0
+    """Relevant postings that yielded at least one skill. The skill denominator."""
     excluded_examples: list[str] = Field(default_factory=list)
     """A sample of rejected postings with the reason, so exclusions are auditable."""
     predicted_salaries_ignored: int = 0
@@ -323,6 +325,26 @@ class MarketBrief(BaseModel):
     analysis: MergedAnalysis | None = None
 
 
+class RephrasedInsight(BaseModel):
+    """One computed finding, reworded by the model.
+
+    The ``id`` is what keeps a sentence bound to the confidence tag and support
+    count it was computed with. An earlier version zipped the model's sentences
+    onto the facts by position, so a reordered or merged list silently shifted
+    every number by a row -- a pay figure ended up labelled "Low confidence,
+    0 postings". Matching on id makes that impossible.
+    """
+
+    id: str = Field(description="Copy the id of the finding you are rewording, exactly.")
+    statement: str = Field(
+        description=(
+            "That same finding, reworded for a client to read. One sentence, under 30 "
+            "words. Copy every figure exactly as it was given to you, including its "
+            "formatting -- do not re-round, re-format or recompute anything."
+        )
+    )
+
+
 class BriefNarrative(BaseModel):
     """The *only* part of the brief the LLM writes.
 
@@ -331,10 +353,11 @@ class BriefNarrative(BaseModel):
     """
 
     summary: str = Field(description="2-3 sentences. Specific, no filler, no hedging adjectives.")
-    insight_statements: list[str] = Field(
+    insights: list[RephrasedInsight] = Field(
         description=(
-            "3-6 findings. Each must reference a figure that appears in the analysis data "
-            "you were given. Do not state a number that is not in that data."
+            "Reword each finding you were given, one entry per finding, keeping its id. "
+            "Do not add findings, drop findings, merge two findings into one, or state a "
+            "number that is not in the finding you are rewording."
         ),
         min_length=1,
     )
