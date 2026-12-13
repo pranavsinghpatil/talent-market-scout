@@ -64,7 +64,7 @@ JOBS_PROVIDER=mock
 ```bash
 python cli.py "Data Analyst, Bangalore"      # runs straight through
 python cli.py "Engineer, Texas"              # pauses and asks you two questions
-pytest -q                                     # 56 tests, no network needed
+pytest -q                                     # 86 tests, no network needed
 ```
 
 `stub:offline` is a regex-based [test double](app/stub_llm.py), not an LLM. It
@@ -171,11 +171,22 @@ That re-entrancy is the thing to design around: nothing expensive or
 non-idempotent may happen *before* the `interrupt()` call, because it runs twice.
 In `clarify_with_user` everything above the call is pure reads.
 
-The checkpointer is what makes this work. `MemorySaver` is enough here;
-`SqliteSaver` or `PostgresSaver` would make a pause survive a restart. It is
-wired with an explicit [msgpack allowlist](app/graph.py) of our own Pydantic
-models rather than LangGraph's permissive default, so the saver round-trips what
-we put in it and nothing else.
+The checkpointer is what makes this work, and which one you pick matters more
+than it looks. `MemorySaver` keeps a paused run in process memory, so a restart
+between the question and the answer loses it — and resuming a thread the
+checkpointer no longer has **does not fail loudly**: it quietly starts a fresh
+run with an empty request, which pauses again asking about nothing. On a hosted
+deployment that restart happens every time the app sleeps.
+
+So `CHECKPOINT_DB` selects SQLite and the deployed app sets it, which makes a
+pause survive a restart; `PostgresSaver` is the same swap again for a real
+multi-instance service. The interface also calls `thread_exists` before
+resuming and says the run expired rather than looping the visitor.
+Both behaviours are pinned in [`tests/test_graph.py`](tests/test_graph.py).
+
+The checkpointer is wired with an explicit [msgpack allowlist](app/graph.py) of
+our own Pydantic models rather than LangGraph's permissive default, so the saver
+round-trips what we put in it and nothing else.
 
 ---
 
@@ -251,7 +262,7 @@ The signals that fired are reported alongside the verdict.
 
 - [x] LangGraph `StateGraph` with a typed state schema — [`app/state.py`](app/state.py)
 - [x] `interrupt()` + `Command(resume=...)` — [`app/nodes/clarify.py`](app/nodes/clarify.py)
-- [x] Checkpointer (`MemorySaver`) — [`app/graph.py`](app/graph.py)
+- [x] Checkpointer — [`app/graph.py`](app/graph.py); `MemorySaver` by default, SQLite when `CHECKPOINT_DB` is set so a deployed pause survives a restart
 - [x] Conditional edges for both routing decisions — [`app/graph.py`](app/graph.py)
 - [x] Jobs API as a LangChain `@tool` bound to the model — [`app/tools/jobs_api.py`](app/tools/jobs_api.py)
 - [x] Structured output through Pydantic — [`app/schemas.py`](app/schemas.py)
@@ -331,11 +342,16 @@ For a real deployment, swap in `SqliteSaver` or `PostgresSaver`.
 pytest -q
 ```
 
-56 tests, no network and no keys required. They cover skill-variant merging,
-salary annualisation and the implausible-figure guard, confidence thresholds in
-both directions, outlook scoring, the de-duplication reducer, both routing
-functions, and five full graph runs including pause-and-resume, a vague answer,
-thread isolation and the retry budget.
+86 tests, no network and no keys required. They cover skill-variant merging,
+salary annualisation and the implausible-figure guard, predicted-pay exclusion,
+the skill denominator, confidence thresholds in both directions, the outlook
+ladder including the regressions that produced a wrong verdict, employer-name
+merging, the de-duplication reducer, both routing functions, the jobs-API call
+budget, per-run call accounting, credential isolation and key redaction, the
+figure-preservation check on reworded findings, and full graph runs including
+pause-and-resume, a vague answer, thread isolation, the retry budget, SQLite
+checkpointing across a simulated restart, and a lost thread being detected
+rather than silently restarted.
 
 ---
 
@@ -379,7 +395,7 @@ app/
 ui/streamlit_app.py  web UI that handles the pause
 cli.py               command-line runner
 scripts/             sample generation
-tests/               56 tests
+tests/               86 tests
 samples/             two required sample runs, plus a retry-loop run
 docs/                write-up and demo notes
 ```

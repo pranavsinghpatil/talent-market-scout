@@ -17,6 +17,8 @@ true fact awkwardly.
 
 from __future__ import annotations
 
+import re
+
 from langchain_core.runnables import RunnableConfig
 
 from app.credentials import from_config
@@ -55,6 +57,20 @@ Hard rules:
 - Summary is 2-3 sentences. Each insight statement is one sentence under 30 words.
 - Write in British English. Be specific and slightly blunt.
 """
+
+
+_FIGURE = re.compile(r"\d[\d,]*(?:\.\d+)?%?")
+
+
+def _keeps_every_figure(computed: str, reworded: str) -> bool:
+    """Whether a reworded finding still carries the computed statement's numbers.
+
+    The prompt tells the model to copy figures verbatim. This checks it, so the
+    guarantee lives in code rather than in a sentence the model may ignore. A
+    rewording that drops, re-rounds or re-renders a figure is discarded and the
+    computed wording is used instead.
+    """
+    return set(_FIGURE.findall(computed)) <= set(_FIGURE.findall(reworded))
 
 
 def _data_quality_warnings(state: ScoutState) -> list[str]:
@@ -142,15 +158,26 @@ def write_brief(state: ScoutState, config: RunnableConfig) -> dict:
     # id we never issued, falls back to the computed wording rather than being
     # attached to the wrong numbers.
     reworded = {r.id: r.statement for r in (narrative.insights if narrative else [])}
-    insights = [
-        Insight(
-            statement=reworded.get(fact["id"]) or fact["statement"],
-            confidence=fact["confidence"],
-            supporting_postings=fact["supporting_postings"],
-            basis=fact["basis"],
+    insights: list[Insight] = []
+    rejected: list[str] = []
+    for fact in facts:
+        candidate = reworded.get(fact["id"])
+        if candidate and not _keeps_every_figure(fact["statement"], candidate):
+            rejected.append(fact["id"])
+            candidate = None
+        insights.append(
+            Insight(
+                statement=candidate or fact["statement"],
+                confidence=fact["confidence"],
+                supporting_postings=fact["supporting_postings"],
+                basis=fact["basis"],
+            )
         )
-        for fact in facts
-    ]
+    if rejected:
+        state_errors.append(
+            f"Reworded insight(s) {', '.join(rejected)} changed or dropped a figure and "
+            f"were replaced with the computed wording."
+        )
     unmatched = set(reworded) - {f["id"] for f in facts}
     if unmatched:
         state_errors.append(

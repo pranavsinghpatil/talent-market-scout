@@ -51,6 +51,11 @@ class Settings:
     max_broaden_retries: int = _int("MAX_BROADEN_RETRIES", 2)
     default_days_old: int = 30
 
+    # --- persistence --------------------------------------------------------
+    # Where paused runs are stored. Empty means in-process memory, which loses
+    # a pause on restart -- fine for tests, wrong for anything deployed.
+    checkpoint_db: str = os.getenv("CHECKPOINT_DB", "")
+
     # --- human-in-the-loop ------------------------------------------------
     enable_plan_approval: bool = os.getenv("ENABLE_PLAN_APPROVAL", "0") == "1"
     max_clarification_rounds: int = 1  # one pause; a vague answer is assumed, not re-asked

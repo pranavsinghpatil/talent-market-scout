@@ -15,6 +15,9 @@ venv/
 # local state
 .scout_store.json
 checkpoints/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 
 # os / editor
 .DS_Store

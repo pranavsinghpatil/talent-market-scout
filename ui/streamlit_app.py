@@ -53,7 +53,7 @@ from langgraph.types import Command  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.credentials import Credentials, to_config  # noqa: E402
-from app.graph import build_graph  # noqa: E402
+from app.graph import build_graph, thread_exists  # noqa: E402
 from app.llm import first_credential_problem  # noqa: E402
 from app.schemas import MarketBrief  # noqa: E402
 
@@ -230,6 +230,28 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 E = html.escape
 
+# Acronyms and short forms that must not be title-cased into nonsense.
+_KEEP_UPPER = {"ai", "ml", "bi", "qa", "it", "hr", "ui", "ux", "sre", "nlp", "api", "sql",
+               "usa", "uk", "uae", "us", "eu", "nyc", "sf", "la", "dc"}
+
+
+def as_title(text: str) -> str:
+    """Title-case for display, leaving acronyms and existing casing alone.
+
+    A request typed as "ai intern in hyderabad" should not be headed in lower
+    case, but "AI" must not become "Ai" and "eBay" must stay "eBay".
+    """
+    words = []
+    for word in (text or "").split():
+        low = word.lower().strip(",.")
+        if low in _KEEP_UPPER:
+            words.append(word.upper())
+        elif word[:1].isupper() or any(c.isupper() for c in word[1:]):
+            words.append(word)  # already deliberate
+        else:
+            words.append(word.capitalize())
+    return " ".join(words)
+
 # ---------------------------------------------------------------------------
 # Graph access
 # ---------------------------------------------------------------------------
@@ -281,6 +303,16 @@ def render_rail(target, reached: int, running: int | None, note: str = "") -> No
         + (f'<div class="railnote">{E(note)}</div>' if note else ""),
         unsafe_allow_html=True,
     )
+
+
+def run_expired(config) -> bool:
+    """True when the paused run this session points at no longer exists.
+
+    Resuming a lost thread does not fail -- it quietly starts a fresh run with
+    an empty request, which pauses again asking about nothing. Saying so is
+    better than looping the visitor.
+    """
+    return not thread_exists(get_graph(), config)
 
 
 def run_graph(payload, config) -> tuple[dict, dict | None]:
@@ -570,6 +602,16 @@ if pending and pending.get("type") == "clarifying_questions":
     )
 
     if resume:
+        if run_expired(config):
+            st.error(
+                "This run has expired — the app restarted while it was waiting for "
+                "your answer, so there is nothing left to resume. Start a new brief "
+                "and it will ask again."
+            )
+            if st.button("Start a new brief", type="primary"):
+                reset()
+                st.rerun()
+            st.stop()
         state, nxt = run_graph(Command(resume=answers), config)
         st.session_state["state"] = state
         st.session_state["pending"] = nxt
@@ -600,6 +642,15 @@ if pending and pending.get("type") == "plan_approval":
         amend = c2.form_submit_button("Search with my changes")
 
     if approve or amend:
+        if run_expired(config):
+            st.error(
+                "This run has expired — the app restarted while it was waiting for "
+                "your approval. Start a new brief and it will ask again."
+            )
+            if st.button("Start a new brief", type="primary"):
+                reset()
+                st.rerun()
+            st.stop()
         payload: dict = {"approved": True}
         if amend:
             payload = {
@@ -799,7 +850,7 @@ with tab_brief:
     st.markdown(
         f"""<div class="bhead">
           <div>
-            <h2>{E(brief.role)} in {E(brief.location)}</h2>
+            <h2>{E(as_title(brief.role))} in {E(as_title(brief.location))}</h2>
             <div class="date">Brief generated {brief.generated_on.isoformat()}</div>
           </div>
           <div class="verdict">

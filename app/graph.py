@@ -38,8 +38,15 @@ cheap to reason about in a trace.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+try:  # optional: only needed when CHECKPOINT_DB is set
+    from langgraph.checkpoint.sqlite import SqliteSaver
+except ImportError:  # pragma: no cover
+    SqliteSaver = None  # type: ignore[assignment]
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
@@ -74,16 +81,48 @@ _ALLOWED_CHECKPOINT_TYPES = tuple(
 )
 
 
-def make_checkpointer() -> MemorySaver:
-    """In-memory checkpointer with a locked-down serialiser.
+def make_checkpointer():
+    """The checkpointer that makes the pause work.
 
-    ``MemorySaver`` is fine for this assessment -- the pause and resume happen
-    inside one process. Swap it for ``SqliteSaver`` or ``PostgresSaver`` and a
-    paused run survives a restart, which is what a deployed version needs.
+    Without one there is nowhere to save a paused run and nothing for
+    ``Command(resume=...)`` to find. Which one matters more than it looks:
+    ``MemorySaver`` keeps the pause in process memory, so a restart between the
+    question and the answer loses it -- and a resume against a thread that no
+    longer exists does not fail loudly, it quietly starts an empty run. On a
+    hosted deployment that restart happens whenever the app sleeps.
+
+    So ``CHECKPOINT_DB`` selects SQLite, and the deployed app sets it.
+    ``PostgresSaver`` is the same swap again for a real multi-instance service.
     """
-    return MemorySaver(
-        serde=JsonPlusSerializer(allowed_msgpack_modules=_ALLOWED_CHECKPOINT_TYPES)
-    )
+    serde = JsonPlusSerializer(allowed_msgpack_modules=_ALLOWED_CHECKPOINT_TYPES)
+    path = settings.checkpoint_db
+    if not path or SqliteSaver is None:
+        return MemorySaver(serde=serde)
+
+    import sqlite3
+
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    # check_same_thread=False because the Send fan-out runs nodes in threads;
+    # WAL so a reader during a write does not block the run.
+    conn = sqlite3.connect(path, check_same_thread=False)
+    conn.execute("PRAGMA journal_mode=WAL")
+    return SqliteSaver(conn=conn, serde=serde)
+
+
+def thread_exists(graph, config) -> bool:
+    """Whether a paused run is still there to resume.
+
+    Resuming a thread the checkpointer has lost silently begins a fresh run
+    with an empty request, which then pauses again asking about nothing. The
+    caller checks this first and says the run expired instead.
+    """
+    try:
+        snapshot = graph.get_state(config)
+    except Exception:  # noqa: BLE001 - a missing thread is not exceptional here
+        return False
+    has_values = bool(snapshot.values)
+    has_pending = any(getattr(t, "interrupts", ()) for t in getattr(snapshot, "tasks", ()) or ())
+    return has_values or has_pending
 
 
 # ---------------------------------------------------------------------------

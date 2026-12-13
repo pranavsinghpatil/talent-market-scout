@@ -58,3 +58,19 @@ def test_run_errors_are_classified_so_the_interface_can_respond() -> None:
     assert first_credential_problem(["API key not valid. Please pass a valid API key."]) == "auth"
     assert first_credential_problem(["Batch 2/3 failed: schema mismatch"]) is None
     assert first_credential_problem([]) is None
+
+
+# --- a rewording may not change the numbers ---------------------------------
+
+
+def test_a_rewording_that_drops_a_figure_is_rejected() -> None:
+    from app.nodes.brief import _keeps_every_figure
+
+    computed = "Median advertised pay is INR 1,475,000 per year, from 8 of 96 postings (8%)."
+    assert _keeps_every_figure(computed, "Pay sits at INR 1,475,000 across 8 of 96 postings (8%).")
+    # re-rounded
+    assert not _keeps_every_figure(computed, "Pay is about INR 1,500,000 from 8 of 96 (8%).")
+    # dropped
+    assert not _keeps_every_figure(computed, "Median advertised pay is INR 1,475,000 per year.")
+    # re-rendered as a word
+    assert not _keeps_every_figure("7 relevant postings are live.", "Seven postings are live.")

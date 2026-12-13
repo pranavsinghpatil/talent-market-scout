@@ -243,3 +243,58 @@ def test_jobs_api_calls_are_counted_per_run_not_per_process() -> None:
     jobs_api.fetch_postings(title="Analytics Analyst", location="Bangalore", limit=5)
     assert len(jobs_api.calls_since(mid)) == 1, "a later run must not inherit earlier calls"
     assert len(jobs_api.calls_since(before)) == 3
+
+
+# --- the pause has to survive a restart -------------------------------------
+
+
+def test_a_lost_thread_is_detected_rather_than_silently_restarted(tmp_path) -> None:
+    """Resuming a thread the checkpointer has lost does NOT fail -- it quietly
+    begins a fresh run with an empty request, which pauses again asking about
+    nothing. The caller has to check first."""
+    from app.graph import build_graph as build, thread_exists
+
+    graph = build()
+    live = {"configurable": {"thread_id": str(uuid.uuid4()), "user_id": "t"}}
+    graph.invoke({"raw_request": "Engineer, Texas", "thread_user_id": "t"}, config=live)
+    assert thread_exists(graph, live)
+
+    gone = {"configurable": {"thread_id": str(uuid.uuid4()), "user_id": "t"}}
+    assert not thread_exists(graph, gone)
+
+    # Demonstrates why the check is needed: no exception, just a wrong run.
+    result = graph.invoke(Command(resume={"anything": "x"}), config=gone)
+    assert result.get("brief") is None
+
+
+def test_sqlite_checkpointing_survives_a_new_process(tmp_path, monkeypatch) -> None:
+    """A deployed app restarts between the question and the answer."""
+    import importlib
+
+    import app.config
+    import app.graph
+
+    monkeypatch.setenv("CHECKPOINT_DB", str(tmp_path / "cp.sqlite"))
+    importlib.reload(app.config)
+    importlib.reload(app.graph)
+    try:
+        cfg = {"configurable": {"thread_id": str(uuid.uuid4()), "user_id": "t"}}
+        first = app.graph.build_graph()
+        paused = first.invoke(
+            {"raw_request": "Engineer, Texas", "thread_user_id": "t"}, config=cfg
+        )
+        assert "__interrupt__" in paused
+
+        # A graph built fresh stands in for a restarted process.
+        restarted = app.graph.build_graph()
+        assert app.graph.thread_exists(restarted, cfg)
+        done = restarted.invoke(
+            Command(resume={"discipline": "software", "city_or_state": "Austin"}),
+            config=cfg,
+        )
+        assert done["brief"].role == "Software Engineer"
+        assert done["brief"].location == "Austin"
+    finally:
+        monkeypatch.delenv("CHECKPOINT_DB", raising=False)
+        importlib.reload(app.config)
+        importlib.reload(app.graph)

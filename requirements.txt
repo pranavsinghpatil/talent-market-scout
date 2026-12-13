@@ -1,5 +1,6 @@
 # --- core agent framework (required by the assessment) ---
 langgraph>=0.2.60
+langgraph-checkpoint-sqlite>=2.0      # durable pauses; see CHECKPOINT_DB
 langchain>=0.3.14
 langchain-core>=0.3.29
 
