@@ -2,16 +2,16 @@
   "role": "Quantum Computing Researcher",
   "location": "Pune",
   "generated_on": "2026-12-14",
-  "summary": "The talent market for Quantum Computing Researcher in Pune is currently hard to fill. Zero relevant postings are live, and pay was not disclosed.",
+  "summary": "The market for this role in this location is currently hard to fill. Zero relevant postings were found.",
   "insights": [
     {
-      "statement": "Zero relevant postings are live, though posting dates were largely unavailable.",
+      "statement": "No relevant postings were found for this role and location.",
       "confidence": "Low",
       "supporting_postings": 0,
       "basis": "relevant posting count and median age"
     },
     {
-      "statement": "No usable pay data: none of the zero relevant postings disclosed a salary, so no band can be quoted from this evidence.",
+      "statement": "No usable pay data: none of the 0 relevant postings disclosed a salary, so no band can be quoted from this evidence.",
       "confidence": "Low",
       "supporting_postings": 0,
       "basis": "salary disclosure rate"
@@ -29,7 +29,7 @@
   },
   "hiring_outlook": {
     "verdict": "Hard to fill",
-    "reason": "No relevant postings were found at all. Note: only 0% of postings disclose pay, so ad quality matters more than the band itself."
+    "reason": "No relevant postings were found at all."
   },
   "run_notes": {
     "questions_asked": [],
@@ -47,7 +47,9 @@
     ],
     "data_quality_warnings": [],
     "excluded_examples": [],
-    "errors": []
+    "errors": [
+      "Model-driven fetch failed, executed plan directly: Model 'gemini-2.5-flash' does not support model prefilling. The final request turn must be a user message or a function response."
+    ]
   },
   "analysis": {
     "total_fetched": 0,
@@ -55,6 +57,7 @@
     "relevant_postings": 0,
     "irrelevant_postings": 0,
     "postings_with_usable_text": 0,
+    "postings_naming_skills": 0,
     "excluded_examples": [],
     "predicted_salaries_ignored": 0,
     "recency_days_median": null,

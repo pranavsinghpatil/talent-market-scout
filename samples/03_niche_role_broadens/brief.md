@@ -4,11 +4,11 @@
 
 ## Summary
 
-The talent market for Quantum Computing Researcher in Pune is currently hard to fill. Zero relevant postings are live, and pay was not disclosed.
+The market for this role in this location is currently hard to fill. Zero relevant postings were found.
 
 ## Hiring outlook
 
-**Hard to fill** — No relevant postings were found at all. Note: only 0% of postings disclose pay, so ad quality matters more than the band itself.
+**Hard to fill** — No relevant postings were found at all.
 
 <sub>Hard to fill: scarce talent or high demand.</sub>
 
@@ -16,8 +16,8 @@ The talent market for Quantum Computing Researcher in Pune is currently hard to 
 
 | Confidence | Postings | Finding |
 |---|---:|---|
-| Low | 0 | Zero relevant postings are live, though posting dates were largely unavailable. |
-| Low | 0 | No usable pay data: none of the zero relevant postings disclosed a salary, so no band can be quoted from this evidence. |
+| Low | 0 | No relevant postings were found for this role and location. |
+| Low | 0 | No usable pay data: none of the 0 relevant postings disclosed a salary, so no band can be quoted from this evidence. |
 
 ## Recommendations
 
@@ -45,3 +45,4 @@ The talent market for Quantum Computing Researcher in Pune is currently hard to 
 - Broadened: seniority qualifiers dropped and the base role title added
 - Assumption: Reporting in INR, remembered from a previous IN run.
 - Assumption: No posting disclosed a usable pay figure, so no salary range is reported.
+- Error handled: Model-driven fetch failed, executed plan directly: Model 'gemini-2.5-flash' does not support model prefilling. The final request turn must be a user message or a function response.
