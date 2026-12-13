@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from app.schemas import MarketBrief
 
-_CONFIDENCE_MARK = {"High": "High", "Medium": "Medium", "Low": "Low"}
 _OUTLOOK_NOTE = {
     "Favourable": "plenty of talent relative to demand",
     "Competitive": "many employers chasing the same profile",
@@ -57,8 +56,7 @@ def brief_to_markdown(brief: MarketBrief) -> str:
         for ins in brief.insights:
             statement = ins.statement.replace("|", "\\|")
             lines.append(
-                f"| {_CONFIDENCE_MARK.get(ins.confidence, ins.confidence)} "
-                f"| {ins.supporting_postings} | {statement} |"
+                f"| {ins.confidence} | {ins.supporting_postings} | {statement} |"
             )
     else:
         lines.append("_No insights could be produced from the available postings._")

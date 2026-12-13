@@ -3,8 +3,8 @@
 Why this exists:
 
 * Development and tests must not burn Adzuna quota or need network access.
-* The two required sample runs must be **reproducible** -- a grader cloning the
-  repo today should see the same briefs I committed, which a live API cannot
+* The committed sample runs must be **reproducible** -- cloning the repo and
+  re-running should reproduce the same briefs, which a live API cannot
   guarantee.
 * It lets me demonstrate the edge cases on demand: a niche role returns almost
   nothing, a broad role returns over 200 postings, and a configurable share of

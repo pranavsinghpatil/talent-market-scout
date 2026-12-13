@@ -1,7 +1,7 @@
 """The graph state.
 
-This is the first thing the interviewer will ask about, so every field is
-documented and grouped by the phase that writes it.
+Every field is documented and grouped by the phase that writes it, so the
+schema reads as a timeline of the run.
 
 Three fields use reducers rather than last-write-wins:
 

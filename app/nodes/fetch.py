@@ -5,7 +5,7 @@ whatever it has already found. It decides how many calls to make and with what
 arguments; the node executes those calls, feeds the results back as
 ``ToolMessage``s, and lets the model decide whether to search again.
 
-Two implementation notes worth defending in the interview:
+Two implementation notes:
 
 * **The node executes the tool calls rather than a prebuilt ToolNode.** The tool
   returns only a compact preview to the model, while the node keeps the full

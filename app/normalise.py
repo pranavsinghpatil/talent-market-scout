@@ -7,8 +7,8 @@ The assessment calls out two specific kinds of mess:
 
 Both are handled here, in plain Python, with unit tests -- not in a prompt.
 An LLM asked to "merge variants" will be inconsistent between batches; a
-dictionary plus a normalisation rule is the same every time, and I can show
-the interviewer exactly why a given figure came out the way it did.
+dictionary plus a normalisation rule gives the same answer every time, and any
+figure can be traced back to the rule that produced it.
 """
 
 from __future__ import annotations
