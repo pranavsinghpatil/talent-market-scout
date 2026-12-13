@@ -227,3 +227,19 @@ def test_direct_plan_execution_respects_the_call_ceiling() -> None:
     searches = [c for c in calls if c.startswith("search_job_postings")]
     assert len(searches) == 1
     assert any("ceiling reached" in c for c in calls)
+
+
+def test_jobs_api_calls_are_counted_per_run_not_per_process() -> None:
+    """make_samples runs three briefs in one process; sample 3 reported 20
+    calls when it had made 12."""
+    from app.tools import jobs_api
+
+    before = jobs_api.call_count()
+    jobs_api.fetch_postings(title="Data Analyst", location="Bangalore", limit=5)
+    jobs_api.fetch_postings(title="Business Analyst", location="Bangalore", limit=5)
+    mid = jobs_api.call_count()
+    assert len(jobs_api.calls_since(before)) == 2
+
+    jobs_api.fetch_postings(title="Analytics Analyst", location="Bangalore", limit=5)
+    assert len(jobs_api.calls_since(mid)) == 1, "a later run must not inherit earlier calls"
+    assert len(jobs_api.calls_since(before)) == 3

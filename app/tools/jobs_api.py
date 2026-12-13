@@ -31,7 +31,19 @@ from app.tools import mock_provider
 log = logging.getLogger(__name__)
 
 # Calls made during the current process, surfaced in run notes and the demo.
+# Module-global because the tool is called from several nodes; use
+# ``calls_since`` rather than ``len(CALL_LOG)`` to report one run's spend.
 CALL_LOG: list[dict[str, Any]] = []
+
+
+def call_count() -> int:
+    """Total jobs-API calls made so far in this process."""
+    return len(CALL_LOG)
+
+
+def calls_since(mark: int) -> list[dict[str, Any]]:
+    """The calls made since ``mark``, which is a value from ``call_count()``."""
+    return CALL_LOG[mark:]
 
 
 class JobsAPIError(RuntimeError):

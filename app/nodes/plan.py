@@ -9,9 +9,19 @@ from app.state import ScoutState
 
 _PLAN_SYSTEM = """You plan a job-board search for a recruitment analytics agent.
 
-Produce 2-5 title variants that real employers post for this role. Think about
-how the same job is advertised differently: "Data Analyst", "Business Analyst -
-Data", "Analytics Analyst". Put the most precise variant first.
+Produce 2-4 title variants for this role.
+
+A variant is a DIFFERENT NAME FOR THE SAME JOB, not a related job. Apply this
+test to each one: would a person doing this job be doing substantially the same
+work day to day? If not, leave it out.
+
+  Same job, different name:  "Data Analyst" / "Analytics Analyst"
+  A related but different job: "Data Scientist", "Data Engineer",
+                               "Business Analyst", "Data Governance Analyst"
+
+Adjacent titles cost more than they add. Everything they return is filtered out
+downstream as off-role, so a loose variant spends an API call and widens nothing.
+Two precise variants beat four loose ones.
 
 Rules:
 - One job title per variant. No boolean operators, no commas, no "OR".

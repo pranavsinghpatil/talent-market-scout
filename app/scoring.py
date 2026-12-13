@@ -88,11 +88,21 @@ def merge_batches(
         if f.posting_id in by_id
     ]
     if irrelevant_count:
-        warnings.append(
+        rejection_rate = irrelevant_count / max(len(analysed), 1)
+        note = (
             f"{irrelevant_count} of {len(analysed)} postings were judged off-role and "
             f"excluded from every figure; a sample is listed in the brief so the "
             f"judgement can be checked."
         )
+        if rejection_rate >= 0.30:
+            # Individually correct rejections at this volume point upstream: the
+            # search titles reached wider than the role does.
+            note += (
+                f" At {rejection_rate:.0%} this is high enough to suggest the search "
+                f"titles were broader than the role, rather than that the market is "
+                f"full of near misses."
+            )
+        warnings.append(note)
 
     # --- employers --------------------------------------------------------
     # "Oracle" and "Oracle Corporation" are one employer. Same class of problem

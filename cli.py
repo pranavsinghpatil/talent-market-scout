@@ -29,7 +29,7 @@ from langgraph.types import Command
 
 from app.config import settings
 from app.graph import build_graph
-from app.tools.jobs_api import CALL_LOG
+from app.tools.jobs_api import call_count, calls_since
 
 
 def _print_interrupt(payload: dict) -> dict[str, str]:
@@ -68,6 +68,7 @@ def _print_interrupt(payload: dict) -> dict[str, str]:
 
 def run(request: str, user_id: str, out_dir: Path | None, auto_answers: list[str] | None) -> int:
     graph = build_graph()
+    calls_at_start = call_count()
     thread_id = str(uuid.uuid4())
     config = {"configurable": {"thread_id": thread_id, "user_id": user_id}}
 
@@ -111,7 +112,8 @@ def run(request: str, user_id: str, out_dir: Path | None, auto_answers: list[str
     print("RUN LOG")
     for line in result.get("run_log", []):
         print(f"  - {line}")
-    print(f"\nJobs API calls made: {len(CALL_LOG)}")
+    run_calls = calls_since(calls_at_start)
+    print(f"\nJobs API calls made: {len(run_calls)}")
 
     if out_dir and brief is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -128,7 +130,7 @@ def run(request: str, user_id: str, out_dir: Path | None, auto_answers: list[str
                     "answers_given": brief.run_notes.answers_given,
                     "run_log": result.get("run_log", []),
                     "tool_calls": result.get("tool_calls_made", []),
-                    "jobs_api_calls": CALL_LOG,
+                    "jobs_api_calls": run_calls,
                 },
                 indent=2,
             )

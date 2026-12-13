@@ -453,3 +453,24 @@ def test_empty_market_reports_no_pay_caveat() -> None:
         salary=SalarySummary(disclosed_postings=0, disclosure_rate=0.0),
     )
     assert outlook_caveats(analysis) == []
+
+
+def test_high_rejection_rate_is_flagged_as_a_plan_problem() -> None:
+    """A live run rejected 66 of 151 postings. Each rejection looked right, so
+    the signal is about the search plan, not the filter."""
+    postings = [_long(str(i), title=f"Analyst {i}") for i in range(10)]
+    facts = [_facts(str(i), relevant=(i < 4)) for i in range(10)]
+    _, warnings = merge_batches([BatchFindings(facts=facts)], postings)
+    note = next((w for w in warnings if "judged off-role" in w), "")
+    assert note
+    assert "60%" in note
+    assert "broader than the role" in note
+
+
+def test_a_normal_rejection_rate_is_reported_without_the_plan_warning() -> None:
+    postings = [_long(str(i), title=f"Analyst {i}") for i in range(10)]
+    facts = [_facts(str(i), relevant=(i < 9)) for i in range(10)]
+    _, warnings = merge_batches([BatchFindings(facts=facts)], postings)
+    note = next((w for w in warnings if "judged off-role" in w), "")
+    assert note
+    assert "broader than the role" not in note
