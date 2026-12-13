@@ -43,8 +43,15 @@ same postings always produce the same numbers, and why the agent can say
 ## Setup
 
 ```bash
-git clone <this repo>
+git clone https://github.com/pranavsinghpatil/talent-market-scout.git
 cd talent-market-scout
+./scripts/setup.sh
+```
+
+That creates `.venv`, installs dependencies, writes a `.env` with offline
+defaults, and runs the test suite to prove the install works. Or do it by hand:
+
+```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env

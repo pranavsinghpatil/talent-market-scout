@@ -3,6 +3,8 @@
 *.key
 
 # python
+wheelhouse/
+.venv-linux/
 __pycache__/
 *.py[cod]
 .venv/
