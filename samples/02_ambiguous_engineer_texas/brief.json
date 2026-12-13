@@ -2,42 +2,42 @@
   "role": "Software Engineer",
   "location": "Austin",
   "generated_on": "2026-12-14",
-  "summary": "The Austin Software Engineer market is proving hard to fill due to frequent reposting activity. Pay transparency is low at just 18 percent of roles, meaning listing quality is critical.",
+  "summary": "The Austin Software Engineer market is competitive, driven by 54 distinct employers currently hiring the same profile. Only 13% of postings disclose pay, making ad quality crucial.",
   "insights": [
     {
-      "statement": "There are 92 relevant postings live, with a median age of 8 days.",
+      "statement": "There are 91 relevant postings live, showing a median age of 8 days.",
       "confidence": "High",
-      "supporting_postings": 92,
+      "supporting_postings": 91,
       "basis": "relevant posting count and median age"
     },
     {
-      "statement": "Demand is spread across 54 distinct employers; Oracle is the most active with 11 postings, which is 12 percent of the market.",
+      "statement": "Demand is spread across 54 distinct employers; the most active is Oracle with 11 postings (12% of the market).",
       "confidence": "Low",
       "supporting_postings": 11,
       "basis": "employer posting counts"
     },
     {
-      "statement": "Python, Java, and Google Cloud Platform are most requested, with Python appearing in 7 of the 41 postings that named any skill (17 percent).",
+      "statement": "The most requested skills are Python, Google Cloud Platform, Java; Python appears in 7 of the 38 postings that named any skill (18%).",
       "confidence": "Low",
       "supporting_postings": 7,
-      "basis": "skill frequency across 41 postings that named a skill"
+      "basis": "skill frequency across 38 postings that named a skill"
     },
     {
-      "statement": "Median advertised pay is USD 167,500 per year, with a middle 50 percent of USD 128,950 to USD 188,000, drawn from 17 of 92 postings that disclose pay (18 percent).",
+      "statement": "Median advertised pay is USD 160,250 per year (middle 50%: USD 122,462 to USD 191,000), from the 12 of 91 postings that disclose pay (13%).",
       "confidence": "Medium",
-      "supporting_postings": 17,
+      "supporting_postings": 12,
       "basis": "annualised midpoint of employer-stated salary ranges"
     }
   ],
   "recommendations": {
     "suggested_job_title": "Software Engineer",
-    "salary_band_low": 129000.0,
-    "salary_band_high": 188000.0,
+    "salary_band_low": 122500.0,
+    "salary_band_high": 191000.0,
     "salary_currency": "USD",
     "lead_skills": [
       "Python",
-      "Java",
       "Google Cloud Platform",
+      "Java",
       "React",
       "C/C++",
       "Linux"
@@ -45,17 +45,17 @@
     "notes": []
   },
   "hiring_outlook": {
-    "verdict": "Hard to fill",
-    "reason": "46 of 92 postings went live in the last 7 days, which in a market this size suggests roles are being reposted. Note: only 18% of postings disclose pay, so ad quality matters more than the band itself."
+    "verdict": "Competitive",
+    "reason": "Demand is supported by 54 distinct employers hiring the same profile. Note: only 13% of postings disclose pay, so ad quality matters more than the band itself."
   },
   "run_notes": {
     "questions_asked": [
-      "What type of engineering discipline are you looking for?",
-      "Are you targeting the entire state of Texas or a specific city?"
+      "What specific engineering discipline are you looking for?",
+      "Which area in Texas are you targeting?"
     ],
     "answers_given": [
       "engineering_discipline: software",
-      "location_scope: Austin"
+      "specific_location: Austin"
     ],
     "postings_fetched": 94,
     "postings_analysed": 94,
@@ -68,29 +68,32 @@
       "Batch 1/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
       "Batch 2/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
       "Batch 3/3: 14 of 14 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-      "2 of 94 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.",
-      "51 of 92 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (92 were snippets). Skill shares are over the 41 postings that did name one, and are floors, not estimates."
+      "3 of 94 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.",
+      "53 of 91 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (91 were snippets). Skill shares are over the 38 postings that did name one, and are floors, not estimates.",
+      "35 posting(s) carried a jobs-API salary estimate rather than an employer-stated figure and were excluded from pay figures."
     ],
     "excluded_examples": [
-      "SDET- Software Developer Engineer Test - Mid-Level at Judge Group, Inc. - Role is SDET (Software Development Engineer in Test), which is a quality assurance role.",
-      "Technical Lead at Triple Play Studio Architecture + Design - Role is a Technical Lead for a game application and architecture studio, not a standard software engineer posting."
+      "Senior Manager, Software Development & Engineering Lead (PL) at Charles Schwab - Management role, not an individual contributor software engineer",
+      "Test Automation Engineer – Java Backend, REST API | Onsite - 72014 at PRIMUS Global Services Inc. - Role is Test Automation Engineer, which is QA/Testing rather than Software Engineering.",
+      "Technical Lead at Triple Play Studio Architecture + Design - Role is Technical Lead focused on game application direction and systems oversight rather than software engineering."
     ],
     "errors": []
   },
   "analysis": {
     "total_fetched": 94,
     "total_analysed": 94,
-    "relevant_postings": 92,
-    "irrelevant_postings": 2,
+    "relevant_postings": 91,
+    "irrelevant_postings": 3,
     "postings_with_usable_text": 0,
-    "postings_naming_skills": 41,
+    "postings_naming_skills": 38,
     "excluded_examples": [
-      "SDET- Software Developer Engineer Test - Mid-Level at Judge Group, Inc. - Role is SDET (Software Development Engineer in Test), which is a quality assurance role.",
-      "Technical Lead at Triple Play Studio Architecture + Design - Role is a Technical Lead for a game application and architecture studio, not a standard software engineer posting."
+      "Senior Manager, Software Development & Engineering Lead (PL) at Charles Schwab - Management role, not an individual contributor software engineer",
+      "Test Automation Engineer – Java Backend, REST API | Onsite - 72014 at PRIMUS Global Services Inc. - Role is Test Automation Engineer, which is QA/Testing rather than Software Engineering.",
+      "Technical Lead at Triple Play Studio Architecture + Design - Role is Technical Lead focused on game application direction and systems oversight rather than software engineering."
     ],
-    "predicted_salaries_ignored": 0,
-    "recency_days_median": 7.5,
-    "postings_last_7_days": 46,
+    "predicted_salaries_ignored": 35,
+    "recency_days_median": 8.0,
+    "postings_last_7_days": 45,
     "top_employers": [
       {
         "employer": "Oracle",
@@ -106,7 +109,7 @@
       },
       {
         "employer": "Charles Schwab",
-        "postings": 4
+        "postings": 3
       },
       {
         "employer": "Procore",
@@ -126,108 +129,108 @@
       }
     ],
     "distinct_employers": 54,
-    "employer_concentration": 0.1196,
+    "employer_concentration": 0.1209,
     "top_skills": [
       {
         "skill": "Python",
         "postings": 7,
-        "share": 0.1707
-      },
-      {
-        "skill": "Java",
-        "postings": 6,
-        "share": 0.1463
+        "share": 0.1842
       },
       {
         "skill": "Google Cloud Platform",
         "postings": 5,
-        "share": 0.122
+        "share": 0.1316
+      },
+      {
+        "skill": "Java",
+        "postings": 5,
+        "share": 0.1316
       },
       {
         "skill": "React",
         "postings": 5,
-        "share": 0.122
+        "share": 0.1316
       },
       {
         "skill": "C/C++",
         "postings": 4,
-        "share": 0.0976
+        "share": 0.1053
       },
       {
         "skill": "Linux",
         "postings": 4,
-        "share": 0.0976
+        "share": 0.1053
       },
       {
-        "skill": "4G LTE",
+        "skill": "APIs",
         "postings": 3,
-        "share": 0.0732
-      },
-      {
-        "skill": "5G NR",
-        "postings": 3,
-        "share": 0.0732
+        "share": 0.0789
       },
       {
         "skill": "Machine Learning",
         "postings": 3,
-        "share": 0.0732
+        "share": 0.0789
+      },
+      {
+        "skill": "Microservices",
+        "postings": 3,
+        "share": 0.0789
       },
       {
         "skill": "SQL",
         "postings": 3,
-        "share": 0.0732
+        "share": 0.0789
       },
       {
         "skill": "Software Architecture",
         "postings": 3,
-        "share": 0.0732
+        "share": 0.0789
       },
       {
         "skill": "TypeScript",
         "postings": 3,
-        "share": 0.0732
+        "share": 0.0789
+      },
+      {
+        "skill": "4G LTE",
+        "postings": 2,
+        "share": 0.0526
+      },
+      {
+        "skill": "5G NR",
+        "postings": 2,
+        "share": 0.0526
       },
       {
         "skill": "Back-end",
         "postings": 2,
-        "share": 0.0488
-      },
-      {
-        "skill": "C++",
-        "postings": 2,
-        "share": 0.0488
-      },
-      {
-        "skill": "Compute",
-        "postings": 2,
-        "share": 0.0488
+        "share": 0.0526
       }
     ],
     "salary": {
       "currency": "USD",
       "period": "year",
-      "median": 167500.0,
-      "p25": 128950.0,
-      "p75": 188000.0,
-      "disclosed_postings": 17,
-      "disclosure_rate": 0.1848,
+      "median": 160250.0,
+      "p25": 122462.5,
+      "p75": 191000.0,
+      "disclosed_postings": 12,
+      "disclosure_rate": 0.1319,
       "normalisation_notes": [
         "Hourly, daily, weekly and monthly figures annualised (2080h / 240d / 48w / 12m)."
       ]
     },
     "seniority_mix": {
-      "senior": 38,
-      "unknown": 27,
-      "lead": 18,
-      "mid": 6,
+      "senior": 37,
+      "unknown": 26,
+      "lead": 17,
+      "mid": 8,
       "junior": 3
     },
     "work_mode_mix": {
       "unknown": 66,
-      "onsite": 10,
-      "remote": 9,
-      "hybrid": 7
+      "remote": 12,
+      "onsite": 8,
+      "hybrid": 5
     }
   }
 }

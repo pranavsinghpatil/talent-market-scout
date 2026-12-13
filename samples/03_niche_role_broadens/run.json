@@ -1,6 +1,6 @@
 {
   "request": "Quantum Computing Researcher, Pune",
-  "thread_id": "03acfe60-dbaa-45c0-b36d-24aa407f27b7",
+  "thread_id": "630c32f9-f7dd-4314-b863-614e606959f7",
   "provider": "adzuna",
   "model": "google_genai:gemini-2.5-flash",
   "questions_asked": [],
@@ -9,39 +9,30 @@
     "intake: role='Quantum Computing Researcher' location='Pune' country='in'",
     "memory: Recalled from previous runs: country_code=us, currencies={'in': 'INR', 'us': 'USD'}, last_role=Software Engineer",
     "ambiguity: request is clear",
-    "plan: 4 variant(s) -> ['Quantum Computing Researcher', 'Quantum Scientist', 'Quantum Algorithm Researcher', 'Quantum Physicist']",
-    "fetch (attempt 1): 10 tool call(s), 0 postings returned",
-    "broaden (attempt 1): date window widened from 60 to 90 days",
-    "fetch (attempt 2): 8 tool call(s), 0 postings returned",
+    "plan: 3 variant(s) -> ['Quantum Computing Researcher', 'Quantum Algorithm Developer', 'Quantum Information Scientist']",
+    "fetch (attempt 1): 6 tool call(s), 0 postings returned",
+    "broaden (attempt 1): date window widened from 30 to 90 days",
+    "fetch (attempt 2): 6 tool call(s), 0 postings returned",
     "broaden (attempt 2): seniority qualifiers dropped and the base role title added",
-    "fetch (attempt 3): 5 tool call(s), 0 postings returned",
+    "fetch (attempt 3): 2 tool call(s), 0 postings returned",
     "merge: 0 analysed, 0 relevant, 0 rejected, 0 distinct skills, 0 with pay",
     "brief: 2 insight(s), outlook=Hard to fill"
   ],
   "tool_calls": [
     "search_job_postings(title='Quantum Computing Researcher') -> 0",
-    "search_job_postings(title='Quantum Scientist') -> 0",
-    "search_job_postings(title='Quantum Algorithm Researcher') -> 0",
-    "search_job_postings(title='Quantum Physicist') -> 0",
-    "search_job_postings(title='Quantum Developer') -> 0",
-    "search_job_postings(title='Quantum Research Engineer') -> 0",
+    "search_job_postings(title='Quantum Algorithm Developer') -> 0",
+    "search_job_postings(title='Quantum Information Scientist') -> 0",
     "search_job_postings(title='Quantum Computing Researcher') -> 0",
-    "search_job_postings(title='Quantum Scientist') -> 0",
-    "search_job_postings(title='Quantum Algorithm Researcher') -> 0",
-    "search_job_postings(title='Quantum Physicist') -> 0",
+    "search_job_postings(title='Quantum Algorithm Developer') -> 0",
+    "search_job_postings(title='Quantum Information Scientist') -> 0",
     "search_job_postings(title='Quantum Computing Researcher') -> 0",
-    "search_job_postings(title='Quantum Scientist') -> 0",
+    "search_job_postings(title='Quantum Algorithm Developer') -> 0",
+    "search_job_postings(title='Quantum Information Scientist') -> 0",
+    "search_job_postings(title='Quantum Computing Researcher') -> 0",
+    "search_job_postings(title='Quantum Algorithm Developer') -> 0",
+    "search_job_postings(title='Quantum Information Scientist') -> 0",
     "(jobs-API call ceiling reached for this run)",
-    "(jobs-API call ceiling reached for this run)",
-    "search_job_postings(title='Quantum Computing Researcher') -> 0",
-    "search_job_postings(title='Quantum Scientist') -> 0",
-    "search_job_postings(title='Quantum Algorithm Researcher') -> 0",
-    "search_job_postings(title='Quantum Physicist') -> 0",
-    "(jobs-API call ceiling reached for this run)",
-    "search_job_postings(title='Quantum Computing Researcher') -> 0",
-    "search_job_postings(title='Quantum Scientist') -> 0",
-    "search_job_postings(title='Quantum Algorithm Researcher') -> 0",
-    "search_job_postings(title='Quantum Physicist') -> 0"
+    "(jobs-API call ceiling reached for this run)"
   ],
   "jobs_api_calls": [
     {
@@ -53,56 +44,78 @@
       "limit": 50,
       "returned": 50,
       "error": null,
-      "elapsed_s": 1.9
+      "elapsed_s": 2.17
     },
     {
       "provider": "adzuna",
-      "title": "Business Analyst",
+      "title": "Business Data Analyst",
       "location": "Bangalore",
       "country_code": "in",
       "days_old": 30,
       "limit": 50,
       "returned": 50,
       "error": null,
-      "elapsed_s": 3.1
+      "elapsed_s": 1.84
     },
     {
       "provider": "adzuna",
-      "title": "Analytics Specialist",
+      "title": "Analytics Analyst",
       "location": "Bangalore",
       "country_code": "in",
       "days_old": 30,
       "limit": 50,
-      "returned": 20,
+      "returned": 50,
       "error": null,
-      "elapsed_s": 1.7
+      "elapsed_s": 2.02
+    },
+    {
+      "provider": "adzuna",
+      "title": "BI Analyst",
+      "location": "Bangalore",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 50,
+      "returned": 28,
+      "error": null,
+      "elapsed_s": 1.56
     },
     {
       "provider": "adzuna",
       "title": "Software Engineer",
-      "location": "Austin, TX",
+      "location": "Austin TX",
       "country_code": "us",
       "days_old": 30,
       "limit": 25,
       "returned": 25,
       "error": null,
-      "elapsed_s": 1.44
+      "elapsed_s": 1.58
     },
     {
       "provider": "adzuna",
       "title": "Software Developer",
-      "location": "Austin, TX",
+      "location": "Austin TX",
       "country_code": "us",
       "days_old": 30,
       "limit": 25,
       "returned": 25,
       "error": null,
-      "elapsed_s": 1.43
+      "elapsed_s": 1.42
     },
     {
       "provider": "adzuna",
       "title": "Full Stack Engineer",
-      "location": "Austin, TX",
+      "location": "Austin TX",
+      "country_code": "us",
+      "days_old": 30,
+      "limit": 25,
+      "returned": 25,
+      "error": null,
+      "elapsed_s": 1.49
+    },
+    {
+      "provider": "adzuna",
+      "title": "Backend Engineer",
+      "location": "Austin TX",
       "country_code": "us",
       "days_old": 30,
       "limit": 25,
@@ -112,121 +125,66 @@
     },
     {
       "provider": "adzuna",
-      "title": "Backend Engineer",
-      "location": "Austin, TX",
-      "country_code": "us",
+      "title": "Quantum Computing Researcher",
+      "location": "Pune",
+      "country_code": "in",
       "days_old": 30,
-      "limit": 25,
-      "returned": 25,
+      "limit": 50,
+      "returned": 0,
       "error": null,
-      "elapsed_s": 1.46
+      "elapsed_s": 0.87
+    },
+    {
+      "provider": "adzuna",
+      "title": "Quantum Algorithm Developer",
+      "location": "Pune",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 50,
+      "returned": 0,
+      "error": null,
+      "elapsed_s": 0.79
+    },
+    {
+      "provider": "adzuna",
+      "title": "Quantum Information Scientist",
+      "location": "Pune",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 50,
+      "returned": 0,
+      "error": null,
+      "elapsed_s": 0.9
     },
     {
       "provider": "adzuna",
       "title": "Quantum Computing Researcher",
       "location": "Pune",
       "country_code": "in",
-      "days_old": 60,
-      "limit": 50,
+      "days_old": 30,
+      "limit": 20,
       "returned": 0,
       "error": null,
-      "elapsed_s": 1.04
+      "elapsed_s": 0.93
     },
     {
       "provider": "adzuna",
-      "title": "Quantum Scientist",
+      "title": "Quantum Algorithm Developer",
       "location": "Pune",
       "country_code": "in",
-      "days_old": 60,
-      "limit": 50,
+      "days_old": 30,
+      "limit": 20,
       "returned": 0,
       "error": null,
-      "elapsed_s": 0.81
+      "elapsed_s": 0.96
     },
     {
       "provider": "adzuna",
-      "title": "Quantum Algorithm Researcher",
+      "title": "Quantum Information Scientist",
       "location": "Pune",
       "country_code": "in",
-      "days_old": 60,
-      "limit": 50,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.89
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Physicist",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 60,
-      "limit": 50,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.82
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Developer",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 60,
-      "limit": 50,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.84
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Research Engineer",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 60,
-      "limit": 50,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.88
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Computing Researcher",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 60,
-      "limit": 15,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.82
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Scientist",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 60,
-      "limit": 15,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.84
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Algorithm Researcher",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 60,
-      "limit": 15,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.8
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Physicist",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 60,
-      "limit": 15,
+      "days_old": 30,
+      "limit": 20,
       "returned": 0,
       "error": null,
       "elapsed_s": 0.9
@@ -237,65 +195,32 @@
       "location": "Pune",
       "country_code": "in",
       "days_old": 90,
-      "limit": 20,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.91
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Scientist",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 90,
-      "limit": 20,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.89
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Computing Researcher",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 90,
-      "limit": 15,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 1.0
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Scientist",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 90,
-      "limit": 15,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.88
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Algorithm Researcher",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 90,
-      "limit": 15,
+      "limit": 50,
       "returned": 0,
       "error": null,
       "elapsed_s": 0.8
     },
     {
       "provider": "adzuna",
-      "title": "Quantum Physicist",
+      "title": "Quantum Algorithm Developer",
       "location": "Pune",
       "country_code": "in",
       "days_old": 90,
-      "limit": 15,
+      "limit": 50,
       "returned": 0,
       "error": null,
-      "elapsed_s": 0.84
+      "elapsed_s": 0.85
+    },
+    {
+      "provider": "adzuna",
+      "title": "Quantum Information Scientist",
+      "location": "Pune",
+      "country_code": "in",
+      "days_old": 90,
+      "limit": 50,
+      "returned": 0,
+      "error": null,
+      "elapsed_s": 0.91
     },
     {
       "provider": "adzuna",
@@ -303,43 +228,32 @@
       "location": "Pune",
       "country_code": "in",
       "days_old": 90,
-      "limit": 15,
+      "limit": 20,
       "returned": 0,
       "error": null,
-      "elapsed_s": 0.78
+      "elapsed_s": 0.8
     },
     {
       "provider": "adzuna",
-      "title": "Quantum Scientist",
+      "title": "Quantum Algorithm Developer",
       "location": "Pune",
       "country_code": "in",
       "days_old": 90,
-      "limit": 15,
+      "limit": 20,
       "returned": 0,
       "error": null,
-      "elapsed_s": 0.85
+      "elapsed_s": 1.35
     },
     {
       "provider": "adzuna",
-      "title": "Quantum Algorithm Researcher",
+      "title": "Quantum Information Scientist",
       "location": "Pune",
       "country_code": "in",
       "days_old": 90,
-      "limit": 15,
+      "limit": 20,
       "returned": 0,
       "error": null,
-      "elapsed_s": 0.83
-    },
-    {
-      "provider": "adzuna",
-      "title": "Quantum Physicist",
-      "location": "Pune",
-      "country_code": "in",
-      "days_old": 90,
-      "limit": 15,
-      "returned": 0,
-      "error": null,
-      "elapsed_s": 0.89
+      "elapsed_s": 0.92
     }
   ]
 }

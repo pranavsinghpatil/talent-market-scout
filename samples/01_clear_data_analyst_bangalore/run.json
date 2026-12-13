@@ -1,6 +1,6 @@
 {
   "request": "Data Analyst, Bangalore",
-  "thread_id": "29eac342-e99a-4e58-8e2f-75c9637981f0",
+  "thread_id": "c30a3e80-8d0b-4af4-a0bc-b3be06459da5",
   "provider": "adzuna",
   "model": "google_genai:gemini-2.5-flash",
   "questions_asked": [],
@@ -9,23 +9,27 @@
     "intake: role='Data Analyst' location='Bangalore' country='in'",
     "memory: No stored preferences for this user (first run).",
     "ambiguity: request is clear",
-    "plan: 3 variant(s) -> ['Data Analyst', 'Business Analyst', 'Analytics Specialist']",
-    "fetch (attempt 1): 3 tool call(s), 120 postings returned",
-    "analyse: batch 1/3 -> 40 facts (39 relevant)",
-    "analyse: batch 2/3 -> 40 facts (40 relevant)",
-    "analyse: batch 3/3 -> 29 facts (17 relevant)",
-    "merge: 109 analysed, 96 relevant, 13 rejected, 15 distinct skills, 8 with pay",
-    "data quality: Batch 1/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-    "data quality: Batch 2/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-    "data quality: Batch 3/3: 29 of 29 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-    "data quality: 13 of 109 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.",
-    "data quality: 66 of 96 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (96 were snippets). Skill shares are over the 30 postings that did name one, and are floors, not estimates.",
+    "plan: 4 variant(s) -> ['Data Analyst', 'Business Data Analyst', 'Analytics Analyst', 'BI Analyst']",
+    "fetch (attempt 1): 4 tool call(s), 178 postings returned",
+    "analyse: batch 1/4 -> 40 facts (39 relevant)",
+    "analyse: batch 2/4 -> 40 facts (7 relevant)",
+    "analyse: batch 3/4 -> 40 facts (28 relevant)",
+    "analyse: batch 4/4 -> 31 facts (11 relevant)",
+    "merge: 151 analysed, 85 relevant, 66 rejected, 15 distinct skills, 7 with pay",
+    "data quality: Batch 1/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+    "data quality: Batch 2/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+    "data quality: Batch 3/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+    "data quality: Batch contains a mix of Business Analysts, BI Analysts, Data Engineers, and Data Scientists.",
+    "data quality: Batch 4/4: 31 of 31 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+    "data quality: 66 of 151 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.",
+    "data quality: 57 of 85 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (85 were snippets). Skill shares are over the 28 postings that did name one, and are floors, not estimates.",
     "brief: 4 insight(s), outlook=Competitive"
   ],
   "tool_calls": [
     "search_job_postings(title='Data Analyst') -> 50",
-    "search_job_postings(title='Business Analyst') -> 50",
-    "search_job_postings(title='Analytics Specialist') -> 20"
+    "search_job_postings(title='Business Data Analyst') -> 50",
+    "search_job_postings(title='Analytics Analyst') -> 50",
+    "search_job_postings(title='BI Analyst') -> 28"
   ],
   "jobs_api_calls": [
     {
@@ -37,29 +41,40 @@
       "limit": 50,
       "returned": 50,
       "error": null,
-      "elapsed_s": 1.9
+      "elapsed_s": 2.17
     },
     {
       "provider": "adzuna",
-      "title": "Business Analyst",
+      "title": "Business Data Analyst",
       "location": "Bangalore",
       "country_code": "in",
       "days_old": 30,
       "limit": 50,
       "returned": 50,
       "error": null,
-      "elapsed_s": 3.1
+      "elapsed_s": 1.84
     },
     {
       "provider": "adzuna",
-      "title": "Analytics Specialist",
+      "title": "Analytics Analyst",
       "location": "Bangalore",
       "country_code": "in",
       "days_old": 30,
       "limit": 50,
-      "returned": 20,
+      "returned": 50,
       "error": null,
-      "elapsed_s": 1.7
+      "elapsed_s": 2.02
+    },
+    {
+      "provider": "adzuna",
+      "title": "BI Analyst",
+      "location": "Bangalore",
+      "country_code": "in",
+      "days_old": 30,
+      "limit": 50,
+      "returned": 28,
+      "error": null,
+      "elapsed_s": 1.56
     }
   ]
 }

@@ -2,7 +2,7 @@
   "role": "Quantum Computing Researcher",
   "location": "Pune",
   "generated_on": "2026-12-14",
-  "summary": "The market for this role in this location is currently hard to fill. Zero relevant postings were found.",
+  "summary": "The talent market for this role in this location is currently inactive. Zero relevant job postings were found, meaning no empirical salary data or active hiring volume exists.",
   "insights": [
     {
       "statement": "No relevant postings were found for this role and location.",
@@ -38,7 +38,7 @@
     "postings_analysed": 0,
     "fetch_attempts": 3,
     "broadened": [
-      "date window widened from 60 to 90 days",
+      "date window widened from 30 to 90 days",
       "seniority qualifiers dropped and the base role title added"
     ],
     "assumptions": [
@@ -47,9 +47,7 @@
     ],
     "data_quality_warnings": [],
     "excluded_examples": [],
-    "errors": [
-      "Model-driven fetch failed, executed plan directly: Model 'gemini-2.5-flash' does not support model prefilling. The final request turn must be a user message or a function response."
-    ]
+    "errors": []
   },
   "analysis": {
     "total_fetched": 0,

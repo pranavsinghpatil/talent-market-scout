@@ -4,11 +4,11 @@
 
 ## Summary
 
-The Bangalore talent market for Data Analysts is active with steady demand across multiple employers. Pay transparency remains low, so employers must focus on role clarity to attract suitable candidates.
+The talent market for Data Analysts in Bangalore shows active demand across multiple employers. Advertised pay has limited disclosure, requiring careful ad formatting to attract suitable candidates.
 
 ## Hiring outlook
 
-**Competitive** — 77 distinct employers are hiring the same profile in Bangalore. Note: only 8% of postings disclose pay, so ad quality matters more than the band itself.
+**Competitive** — 65 distinct employers hiring the same profile. Note: only 8% of postings disclose pay, so ad quality matters more than the band itself.
 
 <sub>Competitive: many employers chasing the same profile.</sub>
 
@@ -16,78 +16,82 @@ The Bangalore talent market for Data Analysts is active with steady demand acros
 
 | Confidence | Postings | Finding |
 |---|---:|---|
-| High | 96 | There are 96 relevant postings live with a median age of 11 days. |
-| Low | 4 | Demand is spread across 77 distinct employers; Eurofins GSC IT DC is the most active with 4 postings (4% of the market). |
-| Low | 5 | The most requested skills are SQL, Power BI, Salesforce, with SQL appearing in 5 of the 30 postings that named any skill (17%). |
-| Medium | 8 | Median advertised pay is INR 1,475,000 per year (middle 50%: INR 1,000,000 to INR 1,687,500), from the 8 of 96 postings that disclose pay (8%). |
+| High | 85 | There are 85 relevant postings live, with a median age of 11 days. |
+| Low | 4 | Demand is spread across 65 distinct employers; the most active is Eurofins GSC IT DC with 4 postings (5% of the market). |
+| Low | 9 | The most requested skills are SQL, Power BI, Python; SQL appears in 9 of the 28 postings that named any skill (32%). |
+| Low | 7 | Median advertised pay is INR 1,450,000 per year (middle 50%: INR 850,000 to INR 1,750,000), from the 7 of 85 postings that disclose pay (8%). |
 
 ## Recommendations
 
 - **Suggested job title:** Data Analyst
-- **Salary band:** INR 1,000,000 – INR 1,687,500 per year (middle 50% of disclosed pay)
-- **Lead the job description with:** SQL, Power BI, Salesforce, AI, Python, Business Intelligence
-- _Only 8% of postings disclose pay, making role description quality critical._
-- _Target candidates with strong SQL and BI tool experience._
+- **Salary band:** not recommended — see notes
+- **Lead the job description with:** SQL, Power BI, Python, Data Analytics, AI, Automation
+- _No salary band is recommended: only 7 of 85 relevant postings disclosed pay, which is too thin to quote._
+- _Only 8% of postings disclose pay, so ad quality matters more than the band itself._
 
 ## Evidence
 
 ### Demand
 
-- Relevant postings: **96** of 109 analysed
-- Rejected as off-role: 13
-- Full descriptions (not API snippets): 0 of 96; 30 postings named at least one skill
+- Relevant postings: **85** of 151 analysed
+- Rejected as off-role: 66
+- Full descriptions (not API snippets): 0 of 85; 28 postings named at least one skill
 - Median posting age: 11 days (27 posted in the last 7 days)
-- Top hiring employers: Eurofins GSC IT DC (4), Smiths Detection (3), Zimmer Biomet (3), Kroger Capability Center (3), India’s first online school (2)
-- 77 distinct employers; largest holds 4% of postings
+- Top hiring employers: Eurofins GSC IT DC (4), Cisco (3), Albertsons Companies (3), Smiths Detection (2), ascendion (2)
+- 65 distinct employers; largest holds 5% of postings
 
 ### Compensation
 
-- Median: **INR 1,475,000** per year
-- Middle 50%: INR 1,000,000 – INR 1,687,500
-- Disclosure: 8 of 96 postings (8%)
+- Median: **INR 1,450,000** per year
+- Middle 50%: INR 850,000 – INR 1,750,000
+- Disclosure: 7 of 85 postings (8%)
+- _2 posting(s) gave a figure without a period; the period was inferred from the magnitude._
 - _Hourly, daily, weekly and monthly figures annualised (2080h / 240d / 48w / 12m)._
 
 ### Most-requested skills
 
 | Skill | Postings | Share |
 |---|---:|---:|
-| SQL | 5 | 17% |
-| Power BI | 4 | 13% |
-| Salesforce | 4 | 13% |
-| AI | 3 | 10% |
-| Python | 3 | 10% |
+| SQL | 9 | 32% |
+| Power BI | 6 | 21% |
+| Python | 6 | 21% |
+| Data Analytics | 4 | 14% |
+| AI | 3 | 11% |
+| Automation | 2 | 7% |
 | Business Intelligence | 2 | 7% |
-| Data Analytics | 2 | 7% |
-| Databricks | 2 | 7% |
-| PMO | 2 | 7% |
+| Data Analysis | 2 | 7% |
+| Data Science | 2 | 7% |
+| Intelligent Automation | 2 | 7% |
 | Power Query | 2 | 7% |
-| ServiceNow | 2 | 7% |
-| Application Development | 1 | 3% |
+| Snowflake | 2 | 7% |
 
-<sub>Counted once per posting, over the 30 postings that named at least one skill; spelling variants merged. The jobs API returns truncated snippets, so these shares are floors, not estimates.</sub>
+<sub>Counted once per posting, over the 28 postings that named at least one skill; spelling variants merged. The jobs API returns truncated snippets, so these shares are floors, not estimates.</sub>
 
 ### Role mix
 
-- Seniority: unknown 47, senior 26, lead 12, mid 8, junior 2, intern 1
-- Work mode: unknown 89, onsite 5, hybrid 1, remote 1
+- Seniority: unknown 43, senior 29, lead 9, mid 4
+- Work mode: unknown 80, onsite 5
 
 ## Run notes
 
 - No clarification was needed; the request was unambiguous.
-- Postings fetched: 109 | analysed: 109 | fetch attempts: 1
+- Postings fetched: 151 | analysed: 151 | fetch attempts: 1
+- Assumption: 2 posting(s) gave a figure without a period; the period was inferred from the magnitude.
 - Assumption: Hourly, daily, weekly and monthly figures annualised (2080h / 240d / 48w / 12m).
-- Data quality: Batch 1/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.
-- Data quality: Batch 2/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.
-- Data quality: Batch 3/3: 29 of 29 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.
-- Data quality: 13 of 109 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.
-- Data quality: 66 of 96 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (96 were snippets). Skill shares are over the 30 postings that did name one, and are floors, not estimates.
+- Data quality: Batch 1/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.
+- Data quality: Batch 2/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.
+- Data quality: Batch 3/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.
+- Data quality: Batch contains a mix of Business Analysts, BI Analysts, Data Engineers, and Data Scientists.
+- Data quality: Batch 4/4: 31 of 31 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.
+- Data quality: 66 of 151 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.
+- Data quality: 57 of 85 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (85 were snippets). Skill shares are over the 28 postings that did name one, and are floors, not estimates.
 
 **Sample of postings excluded as off-role**
 
-- Sr. Data Analyst at Stanley Black and Decker - Role is a procurement and supply chain directed buy analyst, not a data analyst
-- Data Analytics Sales Specialist, Google Cloud at Google - Sales role, not Data Analyst
-- IND_Manager - Asset Protection at Lowe's Home Centers - Asset Protection Manager, not a Data Analyst role
-- Sr IT Analyst at Honeywell Aerospace - General IT Analyst, not Data Analyst
-- Data Specialist III at ThermoFisher Scientific - Data entry/operations role, not Data Analyst
-- Payroll Specialist - Payroll Specialist, Senior - Payroll Specialist Lead at Halliburton - Payroll Specialist, not Data Analyst
+- Sr. Data Analyst at Stanley Black and Decker - Posting is for a supply chain / procurement role (Directed Buy Sr Analyst), not a Data Analyst.
+- Data Management Analyst at Weekday AI - Data management and architecture governance role, not a Data Analyst.
+- Data Management Analyst at Weekday - Data management and architecture governance role, not a Data Analyst.
+- Senior Data Governance Analyst at Finastra Technology - Data governance role, not a Data Analyst.
+- Data Science Analyst - Cigna Healthcare at The Cigna Group - Data Science role, not a Data Analyst.
+- Sr. Data Research Analyst II at RELX INC - Data Research role, not a Data Analyst.
 
