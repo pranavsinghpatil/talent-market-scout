@@ -8,7 +8,12 @@ which skills employers ask for, and how hard the role will be to fill.
 
 Try `Engineer, Texas` in the live app to watch it stop and ask before it
 searches anything. The **How it ran** tab draws the agent's flow against the
-assessment's own reference chart, with the path that run took marked on it.
+assessment's own reference chart, with the path that run took marked on it:
+
+[![The How it ran tab, showing the agent's flow with the path this run took marked on it](docs/demo-poster.png)](docs/demo.mp4)
+
+*A walkthrough is in [`docs/demo.mp4`](docs/demo.mp4) — an ambiguous request,
+the pause, the brief, and the scoring code behind it.*
 
 ---
 
@@ -395,5 +400,5 @@ cli.py               command-line runner
 scripts/             sample generation
 tests/               86 tests
 samples/             two required sample runs, plus a retry-loop run
-docs/                write-up, setup notes, demo notes
+docs/                write-up, setup notes, demo walkthrough
 ```
