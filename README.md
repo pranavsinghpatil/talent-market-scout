@@ -1,8 +1,14 @@
 # Talent Market Scout Agent
 
+**Live app: <https://scout-flow.streamlit.app/>**
+
 A human-in-the-loop LangGraph agent that turns a hiring request into an
 evidence-backed talent market brief: how many jobs are open, what they pay,
 which skills employers want, and how hard the role will be to hire.
+
+Try `Engineer, Texas` in the live app to see it stop and ask before searching.
+The **How it ran** tab draws the agent's flow against the brief's own reference
+chart, with the path that run took marked on it.
 
 ```
 "Engineer, Texas"
@@ -301,6 +307,8 @@ Everything tunable is in `.env` and read once in [`app/config.py`](app/config.py
 ## Deploying
 
 The Streamlit UI runs free on Streamlit Community Cloud.
+
+Deployed at <https://scout-flow.streamlit.app/>. To run your own copy:
 
 1. <https://share.streamlit.io> → **New app** → pick this repo → main file
    `ui/streamlit_app.py`.
