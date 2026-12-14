@@ -2,7 +2,7 @@
   "role": "Quantum Computing Researcher",
   "location": "Pune",
   "generated_on": "2026-12-14",
-  "summary": "The talent market for this role in this location is currently inactive. Zero relevant job postings were found, meaning no empirical salary data or active hiring volume exists.",
+  "summary": "We found no active demand or salary data for this role in Pune. Sourcing will require direct headhunting rather than relying on open job boards.",
   "insights": [
     {
       "statement": "No relevant postings were found for this role and location.",
@@ -24,7 +24,8 @@
     "salary_currency": null,
     "lead_skills": [],
     "notes": [
-      "No salary band is recommended: only 0 of 0 relevant postings disclosed pay, which is too thin to quote."
+      "No salary band is recommended: only 0 of 0 relevant postings disclosed pay, which is too thin to quote.",
+      "Rely on targeted headhunting rather than job board postings."
     ]
   },
   "hiring_outlook": {
@@ -39,7 +40,8 @@
     "fetch_attempts": 3,
     "broadened": [
       "date window widened from 30 to 90 days",
-      "seniority qualifiers dropped and the base role title added"
+      "seniority qualifiers dropped and the base role title added",
+      "location broadened to 'Pune'"
     ],
     "assumptions": [
       "Reporting in INR, remembered from a previous IN run.",

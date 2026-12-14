@@ -1,11 +1,11 @@
 {
   "request": "Engineer, Texas",
-  "thread_id": "171a7899-f07a-4268-9c4e-e3d1e31f3fab",
+  "thread_id": "02674ced-0546-4f55-b37e-9472d51b6307",
   "provider": "adzuna",
   "model": "google_genai:gemini-2.5-flash",
   "questions_asked": [
-    "What specific engineering discipline are you looking for?",
-    "Which area in Texas are you targeting?"
+    "What type of engineering discipline are you looking to hire?",
+    "Should we search the entire state of Texas or a specific city?"
   ],
   "answers_given": [
     "engineering_discipline: software",
@@ -14,116 +14,46 @@
   "run_log": [
     "intake: role='Engineer' location='Texas' country='us'",
     "memory: Recalled from previous runs: country_code=in, currencies={'in': 'INR'}",
-    "ambiguity: pausing - The role 'Engineer' is too broad and covers multiple unrelated professions.; The location 'Texas' is a large state and could mean specific major tech hubs or the entire region.",
+    "ambiguity: pausing - The role 'Engineer' is too broad and covers multiple unrelated professions such as software, civil, and mechanical engineering.; The location 'Texas' is broad and could refer to the entire state or a specific major city, which impacts the local job market.",
     "clarify: resumed with 2 usable answer(s), 0 vague; role is now 'Software Engineer', location 'Austin'",
-    "plan: 4 variant(s) -> ['Software Engineer', 'Software Developer', 'Full Stack Engineer', 'Backend Engineer']",
-    "fetch (attempt 1): 4 tool call(s), 100 postings returned",
-    "analyse: batch 1/3 -> 40 facts (39 relevant)",
-    "analyse: batch 2/3 -> 40 facts (40 relevant)",
-    "analyse: batch 3/3 -> 14 facts (12 relevant)",
-    "merge: 94 analysed, 91 relevant, 3 rejected, 15 distinct skills, 12 with pay",
-    "data quality: Batch 1/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-    "data quality: Batch 2/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-    "data quality: Batch 3/3: 14 of 14 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-    "data quality: 3 of 94 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.",
-    "data quality: 53 of 91 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (91 were snippets). Skill shares are over the 38 postings that did name one, and are floors, not estimates.",
-    "data quality: 35 posting(s) carried a jobs-API salary estimate rather than an employer-stated figure and were excluded from pay figures.",
+    "plan: 2 variant(s) -> ['Software Engineer', 'Software Developer']",
+    "fetch (attempt 1): 2 tool call(s), 60 postings returned",
+    "analyse: batch 1/2 -> 40 facts (40 relevant)",
+    "analyse: batch 2/2 -> 16 facts (14 relevant)",
+    "merge: 56 analysed, 54 relevant, 2 rejected, 15 distinct skills, 6 with pay",
+    "data quality: Batch 1/2: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+    "data quality: Batch 2/2: 16 of 16 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+    "data quality: 2 of 56 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.",
+    "data quality: 29 of 54 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (54 were snippets). Skill shares are over the 25 postings that did name one, and are floors, not estimates.",
+    "data quality: 1 posting(s) carried a jobs-API salary estimate rather than an employer-stated figure and were excluded from pay figures.",
     "brief: 4 insight(s), outlook=Competitive"
   ],
   "tool_calls": [
-    "search_job_postings(title='Software Engineer') -> 25",
-    "search_job_postings(title='Software Developer') -> 25",
-    "search_job_postings(title='Full Stack Engineer') -> 25",
-    "search_job_postings(title='Backend Engineer') -> 25"
+    "search_job_postings(title='Software Engineer') -> 30",
+    "search_job_postings(title='Software Developer') -> 30"
   ],
   "jobs_api_calls": [
     {
       "provider": "adzuna",
-      "title": "Data Analyst",
-      "location": "Bangalore",
-      "country_code": "in",
-      "days_old": 30,
-      "limit": 50,
-      "returned": 50,
-      "error": null,
-      "elapsed_s": 2.17
-    },
-    {
-      "provider": "adzuna",
-      "title": "Business Data Analyst",
-      "location": "Bangalore",
-      "country_code": "in",
-      "days_old": 30,
-      "limit": 50,
-      "returned": 50,
-      "error": null,
-      "elapsed_s": 1.84
-    },
-    {
-      "provider": "adzuna",
-      "title": "Analytics Analyst",
-      "location": "Bangalore",
-      "country_code": "in",
-      "days_old": 30,
-      "limit": 50,
-      "returned": 50,
-      "error": null,
-      "elapsed_s": 2.02
-    },
-    {
-      "provider": "adzuna",
-      "title": "BI Analyst",
-      "location": "Bangalore",
-      "country_code": "in",
-      "days_old": 30,
-      "limit": 50,
-      "returned": 28,
-      "error": null,
-      "elapsed_s": 1.56
-    },
-    {
-      "provider": "adzuna",
       "title": "Software Engineer",
-      "location": "Austin TX",
+      "location": "Austin, TX",
       "country_code": "us",
       "days_old": 30,
-      "limit": 25,
-      "returned": 25,
+      "limit": 30,
+      "returned": 30,
       "error": null,
-      "elapsed_s": 1.58
+      "elapsed_s": 8.87
     },
     {
       "provider": "adzuna",
       "title": "Software Developer",
-      "location": "Austin TX",
+      "location": "Austin, TX",
       "country_code": "us",
       "days_old": 30,
-      "limit": 25,
-      "returned": 25,
+      "limit": 30,
+      "returned": 30,
       "error": null,
-      "elapsed_s": 1.42
-    },
-    {
-      "provider": "adzuna",
-      "title": "Full Stack Engineer",
-      "location": "Austin TX",
-      "country_code": "us",
-      "days_old": 30,
-      "limit": 25,
-      "returned": 25,
-      "error": null,
-      "elapsed_s": 1.49
-    },
-    {
-      "provider": "adzuna",
-      "title": "Backend Engineer",
-      "location": "Austin TX",
-      "country_code": "us",
-      "days_old": 30,
-      "limit": 25,
-      "returned": 25,
-      "error": null,
-      "elapsed_s": 1.4
+      "elapsed_s": 11.34
     }
   ]
 }

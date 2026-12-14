@@ -4,7 +4,7 @@
 
 ## Summary
 
-The talent market for this role in this location is currently inactive. Zero relevant job postings were found, meaning no empirical salary data or active hiring volume exists.
+We found no active demand or salary data for this role in Pune. Sourcing will require direct headhunting rather than relying on open job boards.
 
 ## Hiring outlook
 
@@ -24,6 +24,7 @@ The talent market for this role in this location is currently inactive. Zero rel
 - **Suggested job title:** Quantum Computing Researcher
 - **Salary band:** not recommended — see notes
 - _No salary band is recommended: only 0 of 0 relevant postings disclosed pay, which is too thin to quote._
+- _Rely on targeted headhunting rather than job board postings._
 
 ## Evidence
 
@@ -43,5 +44,6 @@ The talent market for this role in this location is currently inactive. Zero rel
 - Postings fetched: 0 | analysed: 0 | fetch attempts: 3
 - Broadened: date window widened from 30 to 90 days
 - Broadened: seniority qualifiers dropped and the base role title added
+- Broadened: location broadened to 'Pune'
 - Assumption: Reporting in INR, remembered from a previous IN run.
 - Assumption: No posting disclosed a usable pay figure, so no salary range is reported.

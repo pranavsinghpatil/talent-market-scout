@@ -2,30 +2,30 @@
   "role": "Data Analyst",
   "location": "Bangalore",
   "generated_on": "2026-12-14",
-  "summary": "The talent market for Data Analysts in Bangalore shows active demand across multiple employers. Advertised pay has limited disclosure, requiring careful ad formatting to attract suitable candidates.",
+  "summary": "The talent market for Data Analysts in Bangalore is competitive, backed by 59 distinct employers hiring for this profile. Pay is rarely disclosed, with only 8% of postings sharing figures.",
   "insights": [
     {
-      "statement": "There are 85 relevant postings live, with a median age of 11 days.",
+      "statement": "There are 72 relevant postings live with a median age of 11 days.",
       "confidence": "High",
-      "supporting_postings": 85,
+      "supporting_postings": 72,
       "basis": "relevant posting count and median age"
     },
     {
-      "statement": "Demand is spread across 65 distinct employers; the most active is Eurofins GSC IT DC with 4 postings (5% of the market).",
+      "statement": "Demand is spread across 59 distinct employers; the most active is Eurofins GSC IT DC with 3 postings (4% of the market).",
       "confidence": "Low",
-      "supporting_postings": 4,
+      "supporting_postings": 3,
       "basis": "employer posting counts"
     },
     {
-      "statement": "The most requested skills are SQL, Power BI, Python; SQL appears in 9 of the 28 postings that named any skill (32%).",
+      "statement": "The most requested skills are SQL, Python, Data Analytics; SQL appears in 8 of the 19 postings that named any skill (42%).",
       "confidence": "Low",
-      "supporting_postings": 9,
-      "basis": "skill frequency across 28 postings that named a skill"
+      "supporting_postings": 8,
+      "basis": "skill frequency across 19 postings that named a skill"
     },
     {
-      "statement": "Median advertised pay is INR 1,450,000 per year (middle 50%: INR 850,000 to INR 1,750,000), from the 7 of 85 postings that disclose pay (8%).",
+      "statement": "Median advertised pay is INR 1,550,000 per year (middle 50%: INR 1,462,500 to INR 1,825,000), from the 6 of 72 postings that disclose pay (8%).",
       "confidence": "Low",
-      "supporting_postings": 7,
+      "supporting_postings": 6,
       "basis": "annualised midpoint of employer-stated salary ranges"
     }
   ],
@@ -36,73 +36,72 @@
     "salary_currency": null,
     "lead_skills": [
       "SQL",
-      "Power BI",
       "Python",
       "Data Analytics",
       "AI",
+      "Application Development",
       "Automation"
     ],
     "notes": [
-      "No salary band is recommended: only 7 of 85 relevant postings disclosed pay, which is too thin to quote.",
-      "Only 8% of postings disclose pay, so ad quality matters more than the band itself."
+      "No salary band is recommended: only 6 of 72 relevant postings disclosed pay, which is too thin to quote.",
+      "Pay was not disclosed in the majority of postings, so focus on role selling points beyond compensation."
     ]
   },
   "hiring_outlook": {
     "verdict": "Competitive",
-    "reason": "65 distinct employers hiring the same profile. Note: only 8% of postings disclose pay, so ad quality matters more than the band itself."
+    "reason": "There are 59 distinct employers actively hiring the same profile in Bangalore. Note: only 8% of postings disclose pay, so ad quality matters more than the band itself."
   },
   "run_notes": {
     "questions_asked": [],
     "answers_given": [],
-    "postings_fetched": 151,
-    "postings_analysed": 151,
+    "postings_fetched": 89,
+    "postings_analysed": 89,
     "fetch_attempts": 1,
     "broadened": [],
     "assumptions": [
-      "2 posting(s) gave a figure without a period; the period was inferred from the magnitude.",
+      "1 posting(s) gave a figure without a period; the period was inferred from the magnitude.",
       "Hourly, daily, weekly and monthly figures annualised (2080h / 240d / 48w / 12m)."
     ],
     "data_quality_warnings": [
-      "Batch 1/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-      "Batch 2/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-      "Batch 3/4: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-      "Batch contains a mix of Business Analysts, BI Analysts, Data Engineers, and Data Scientists.",
-      "Batch 4/4: 31 of 31 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
-      "66 of 151 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.",
-      "57 of 85 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (85 were snippets). Skill shares are over the 28 postings that did name one, and are floors, not estimates."
+      "Batch 1/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+      "Batch 2/3: 40 of 40 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+      "All postings in this batch were for roles other than Data Analyst or accepted equivalents.",
+      "Batch 3/3: 9 of 9 postings had a truncated description from the jobs API, so their skill lists are incomplete and skill frequencies understate the real market.",
+      "17 of 89 postings were judged off-role and excluded from every figure; a sample is listed in the brief so the judgement can be checked.",
+      "53 of 72 relevant postings named no skills, mostly because the jobs API returned a truncated snippet (72 were snippets). Skill shares are over the 19 postings that did name one, and are floors, not estimates."
     ],
     "excluded_examples": [
-      "Sr. Data Analyst at Stanley Black and Decker - Posting is for a supply chain / procurement role (Directed Buy Sr Analyst), not a Data Analyst.",
-      "Data Management Analyst at Weekday AI - Data management and architecture governance role, not a Data Analyst.",
-      "Data Management Analyst at Weekday - Data management and architecture governance role, not a Data Analyst.",
-      "Senior Data Governance Analyst at Finastra Technology - Data governance role, not a Data Analyst.",
-      "Data Science Analyst - Cigna Healthcare at The Cigna Group - Data Science role, not a Data Analyst.",
-      "Sr. Data Research Analyst II at RELX INC - Data Research role, not a Data Analyst."
+      "Sr. Data Analyst at Stanley Black and Decker - Role is for a Directed Buy Senior Analyst in supply chain procurement, not a Data Analyst.",
+      "Data Science Analyst at eBay - Role is for a Data Science Analyst, which is a different profession.",
+      "Senior Data Governance Analyst at Finastra Technology - Role is a Data Governance Analyst, not a Data Analyst.",
+      "Engineering - Quant Research Development - PI Analytics- Analyst at AQR Arbitrage - Role is a Quant Research Development Analyst, not a Data Analyst.",
+      "Provisioning Analyst I at Kaseya - Role is a Provisioning Analyst, not a Data Analyst.",
+      "Associate PM -Bangalore at Scripbox - Role is an Associate Product Manager, not a Data Analyst."
     ],
     "errors": []
   },
   "analysis": {
-    "total_fetched": 151,
-    "total_analysed": 151,
-    "relevant_postings": 85,
-    "irrelevant_postings": 66,
+    "total_fetched": 89,
+    "total_analysed": 89,
+    "relevant_postings": 72,
+    "irrelevant_postings": 17,
     "postings_with_usable_text": 0,
-    "postings_naming_skills": 28,
+    "postings_naming_skills": 19,
     "excluded_examples": [
-      "Sr. Data Analyst at Stanley Black and Decker - Posting is for a supply chain / procurement role (Directed Buy Sr Analyst), not a Data Analyst.",
-      "Data Management Analyst at Weekday AI - Data management and architecture governance role, not a Data Analyst.",
-      "Data Management Analyst at Weekday - Data management and architecture governance role, not a Data Analyst.",
-      "Senior Data Governance Analyst at Finastra Technology - Data governance role, not a Data Analyst.",
-      "Data Science Analyst - Cigna Healthcare at The Cigna Group - Data Science role, not a Data Analyst.",
-      "Sr. Data Research Analyst II at RELX INC - Data Research role, not a Data Analyst."
+      "Sr. Data Analyst at Stanley Black and Decker - Role is for a Directed Buy Senior Analyst in supply chain procurement, not a Data Analyst.",
+      "Data Science Analyst at eBay - Role is for a Data Science Analyst, which is a different profession.",
+      "Senior Data Governance Analyst at Finastra Technology - Role is a Data Governance Analyst, not a Data Analyst.",
+      "Engineering - Quant Research Development - PI Analytics- Analyst at AQR Arbitrage - Role is a Quant Research Development Analyst, not a Data Analyst.",
+      "Provisioning Analyst I at Kaseya - Role is a Provisioning Analyst, not a Data Analyst.",
+      "Associate PM -Bangalore at Scripbox - Role is an Associate Product Manager, not a Data Analyst."
     ],
     "predicted_salaries_ignored": 0,
     "recency_days_median": 11.0,
-    "postings_last_7_days": 27,
+    "postings_last_7_days": 24,
     "top_employers": [
       {
         "employer": "Eurofins GSC IT DC",
-        "postings": 4
+        "postings": 3
       },
       {
         "employer": "Cisco",
@@ -117,123 +116,124 @@
         "postings": 2
       },
       {
-        "employer": "ascendion",
-        "postings": 2
-      },
-      {
         "employer": "Target",
-        "postings": 2
-      },
-      {
-        "employer": "Paytm",
         "postings": 2
       },
       {
         "employer": "Euromonitor",
         "postings": 2
+      },
+      {
+        "employer": "Labcorp",
+        "postings": 2
+      },
+      {
+        "employer": "Lowe's Home Centers",
+        "postings": 2
       }
     ],
-    "distinct_employers": 65,
-    "employer_concentration": 0.0471,
+    "distinct_employers": 59,
+    "employer_concentration": 0.0417,
     "top_skills": [
       {
         "skill": "SQL",
-        "postings": 9,
-        "share": 0.3214
-      },
-      {
-        "skill": "Power BI",
-        "postings": 6,
-        "share": 0.2143
+        "postings": 8,
+        "share": 0.4211
       },
       {
         "skill": "Python",
         "postings": 6,
-        "share": 0.2143
+        "share": 0.3158
       },
       {
         "skill": "Data Analytics",
         "postings": 4,
-        "share": 0.1429
+        "share": 0.2105
       },
       {
         "skill": "AI",
         "postings": 3,
-        "share": 0.1071
+        "share": 0.1579
+      },
+      {
+        "skill": "Application Development",
+        "postings": 2,
+        "share": 0.1053
       },
       {
         "skill": "Automation",
         "postings": 2,
-        "share": 0.0714
+        "share": 0.1053
       },
       {
         "skill": "Business Intelligence",
         "postings": 2,
-        "share": 0.0714
+        "share": 0.1053
       },
       {
         "skill": "Data Analysis",
         "postings": 2,
-        "share": 0.0714
-      },
-      {
-        "skill": "Data Science",
-        "postings": 2,
-        "share": 0.0714
+        "share": 0.1053
       },
       {
         "skill": "Intelligent Automation",
         "postings": 2,
-        "share": 0.0714
+        "share": 0.1053
+      },
+      {
+        "skill": "Power BI",
+        "postings": 2,
+        "share": 0.1053
       },
       {
         "skill": "Power Query",
         "postings": 2,
-        "share": 0.0714
+        "share": 0.1053
       },
       {
-        "skill": "Snowflake",
+        "skill": "Salesforce",
         "postings": 2,
-        "share": 0.0714
+        "share": 0.1053
       },
       {
-        "skill": "Web Analytics",
-        "postings": 2,
-        "share": 0.0714
-      },
-      {
-        "skill": "Adobe Customer Journey Analytics (CJA)",
+        "skill": "Adobe Customer Journey Analytics",
         "postings": 1,
-        "share": 0.0357
+        "share": 0.0526
       },
       {
         "skill": "Agentic AI",
         "postings": 1,
-        "share": 0.0357
+        "share": 0.0526
+      },
+      {
+        "skill": "Analytics",
+        "postings": 1,
+        "share": 0.0526
       }
     ],
     "salary": {
       "currency": "INR",
       "period": "year",
-      "median": 1450000.0,
-      "p25": 850000.0,
-      "p75": 1750000.0,
-      "disclosed_postings": 7,
-      "disclosure_rate": 0.0824,
+      "median": 1550000.0,
+      "p25": 1462500.0,
+      "p75": 1825000.0,
+      "disclosed_postings": 6,
+      "disclosure_rate": 0.0833,
       "normalisation_notes": [
-        "2 posting(s) gave a figure without a period; the period was inferred from the magnitude.",
+        "1 posting(s) gave a figure without a period; the period was inferred from the magnitude.",
         "Hourly, daily, weekly and monthly figures annualised (2080h / 240d / 48w / 12m)."
       ]
     },
     "seniority_mix": {
-      "unknown": 43,
-      "senior": 29,
-      "lead": 9,
-      "mid": 4
+      "unknown": 37,
+      "senior": 28,
+      "lead": 4,
+      "mid": 3
     },
     "work_mode_mix": {
-      "unknown": 80,
-      "onsite": 5
+      "unknown": 67,
+      "onsite": 4,
+      "hybrid": 1
     }
   }
 }
