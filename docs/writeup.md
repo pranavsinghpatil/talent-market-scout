@@ -52,6 +52,16 @@ placed in state, so the edges make no model calls and no I/O. `enough_postings`
 returns either the string `"broaden_search"` or the list of `Send` objects
 directly, so one edge expresses both "retry" and "fan out into N parallel nodes".
 
+It runs as a Streamlit app at <https://scout-flow.streamlit.app/>, where a
+second tab draws this flow against the assessment's own reference chart with the
+path a run took marked on it. A shared deployment shares one API quota, so a
+visitor can supply their own keys instead. Those travel in LangGraph's
+`config["configurable"]` rather than a module global or the environment:
+Community Cloud serves every session from one process, so a global would let one
+visitor's run pick up another's key, and `config` is the only channel that
+reaches every node — the `Send` fan-out included — without being written to the
+checkpointer, so a key never lands in a saved run.
+
 ## Human-in-the-loop
 
 `clarify_with_user` calls `interrupt()` with the questions. LangGraph
@@ -62,11 +72,29 @@ config)`. On resume LangGraph re-executes the node from the top, and
 `interrupt()` returns the answers instead of raising.
 
 That re-entrancy is the part worth designing around: everything above the
-`interrupt()` call runs twice, so in this node it is all pure reads. A
-checkpointer is mandatory — without it there is nowhere to save the paused state
-and nothing for `Command(resume=...)` to find. I wired `MemorySaver` with an
-explicit msgpack allowlist of my own Pydantic models rather than LangGraph's
-permissive default, so the saver round-trips exactly what I put in it.
+`interrupt()` call runs twice, so in this node it is all pure reads.
+
+A checkpointer is mandatory, and which one is not a detail — this is the one
+thing I got wrong and only found by deploying. `MemorySaver` keeps a paused run
+in process memory, which is fine locally and wrong the moment it is hosted:
+Streamlit Community Cloud restarts an app when it sleeps, so a visitor who takes
+a minute over the clarifying question comes back to a thread the checkpointer no
+longer has. I assumed that would fail loudly. It does not. LangGraph begins a
+fresh run with an empty request, which reaches the ambiguity check, finds
+nothing to search, and pauses again asking about nothing — the visitor loops and
+nothing is logged.
+
+So `CHECKPOINT_DB` selects a SQLite checkpointer and the deployed app sets it,
+which makes a pause survive a restart; the connection allows cross-thread use
+because the `Send` fan-out runs nodes in threads, and uses WAL so a read during
+a write does not block a run. The interface calls `thread_exists` before
+resuming and tells the user the run expired rather than looping them. Both are
+pinned by tests, one of which resumes across a rebuilt graph object to stand in
+for a restarted process.
+
+The checkpointer is wired with an explicit msgpack allowlist of my own Pydantic
+models rather than LangGraph's permissive default, so the saver round-trips
+exactly what I put in it and nothing else.
 
 Two deliberate choices around the pause:
 
@@ -143,7 +171,10 @@ point: both were invisible against mock data.
 8. **Skill merging is a dictionary, not understanding.** An unseen variant
    becomes its own entry and splits a count.
 9. **Annualisation assumes 2080 hours** — wrong for contract and shift roles.
-10. **In-memory checkpointing** loses an in-flight pause on restart.
+10. **The checkpoint store is a single SQLite file.** It survives a restart,
+   which is what the hosted app needed, but it lives on one machine's disk: a
+   redeploy wipes it, and a horizontally scaled deployment would not share it.
+   `PostgresSaver` is the same swap again.
 11. **The confidence thresholds are my judgement, not calibrated.** 25 postings
    and 50% share for "High" is defensible, but I have no ground truth saying a
    High-tagged insight is right more often than a Medium-tagged one.
@@ -165,8 +196,9 @@ With more time, in the order I would actually do it:
 4. **Learn skill variants** instead of hard-coding them — cluster the long tail
    of unmatched skill strings across runs and promote recurring clusters into the
    alias map, with the mapping visible in the brief.
-5. **Durable checkpointing** (`PostgresSaver`) plus a real resume URL, so a pause
-   can wait for a human for hours rather than minutes.
+5. **Checkpointing that survives more than a restart.** SQLite covers the
+   single-instance case; `PostgresSaver` plus a resume link the user can come
+   back to would let a pause wait for a human for hours, on any instance.
 6. **Time series.** Store each run in the `Store` and report direction, not just
    level — "median pay up 8% since September" is worth more to a CSM than any
    single snapshot, and the plumbing for it is already there.
