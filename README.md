@@ -365,7 +365,8 @@ rather than silently restarted.
 
 ## Known limitations
 
-Written out properly in [`docs/writeup.md`](docs/writeup.md). The short version:
+Written out properly in [`docs/writeup.md`](docs/writeup.md), with setup and
+trade-off notes in [`docs/setup.md`](docs/setup.md). The short version:
 
 - **Relevance is the weak link.** A single LLM judgement per posting decides
   `is_relevant`, and everything downstream is a count over those judgements. A
@@ -405,5 +406,5 @@ cli.py               command-line runner
 scripts/             sample generation
 tests/               86 tests
 samples/             two required sample runs, plus a retry-loop run
-docs/                write-up and demo notes
+docs/                write-up, setup notes, demo notes
 ```
