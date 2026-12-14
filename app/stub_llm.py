@@ -81,13 +81,15 @@ def respond(schema: type[BaseModel], system_prompt: str, user_prompt: str) -> Ba
                     "suggested_answers": list(_ENGINEERING_DISCIPLINES[:4]),
                 }
             )
-        if any(t in location for t in ("texas", "india", "california", "uk", "usa")):
+        # Follow the rule that actually fired rather than a list of our own, so
+        # an offline run asks the same questions a real model would.
+        if flags_line and "whole region" in flags_line.group(1):
             questions.append(
                 {
                     "id": "city_or_state",
                     "question": "Do you want the whole region, or one city?",
                     "why": "A state-wide market and a single city market pay differently.",
-                    "suggested_answers": ["whole region", "Austin", "Dallas", "Houston"],
+                    "suggested_answers": ["whole region", "the largest hub", "one city I name"],
                 }
             )
         if not questions:

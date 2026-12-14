@@ -43,9 +43,18 @@ _QUALIFIER_WORDS = {
 
 # Locations big enough that "the whole thing" is a different search from "one city".
 _BROAD_LOCATION_TERMS = {
-    "texas", "california", "india", "usa", "us", "united states", "uk", "united kingdom",
-    "maharashtra", "karnataka", "europe", "apac", "emea", "north america", "canada",
-    "australia", "germany", "new york state", "florida", "ontario",
+    # countries and multi-country regions
+    "india", "usa", "us", "united states", "uk", "united kingdom", "canada",
+    "australia", "germany", "france", "europe", "apac", "emea", "north america",
+    # US states
+    "texas", "california", "florida", "new york state", "washington state",
+    "illinois", "georgia", "massachusetts", "colorado", "arizona", "ohio",
+    # Indian states and union territories with more than one hiring hub
+    "maharashtra", "karnataka", "telangana", "tamil nadu", "gujarat", "haryana",
+    "uttar pradesh", "west bengal", "kerala", "andhra pradesh", "punjab",
+    "rajasthan", "madhya pradesh", "delhi ncr", "ncr",
+    # other
+    "ontario", "british columbia", "bavaria", "scotland", "wales",
 }
 
 _INTAKE_SYSTEM = """You normalise hiring requests for a recruitment analytics agent.
