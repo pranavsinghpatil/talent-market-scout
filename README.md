@@ -1,24 +1,68 @@
-# Talent Market Scout Agent
+# Talent Market Scout
 
 **Live app: <https://scout-flow.streamlit.app/>**
 
 A human-in-the-loop LangGraph agent that turns a hiring request into an
-evidence-backed talent market brief: how many jobs are open, what they pay,
-which skills employers want, and how hard the role will be to hire.
+evidence-backed talent market brief: how many roles are open, what they pay,
+which skills employers ask for, and how hard the role will be to fill.
 
-Try `Engineer, Texas` in the live app to see it stop and ask before searching.
-The **How it ran** tab draws the agent's flow against the brief's own reference
-chart, with the path that run took marked on it.
+Try `Engineer, Texas` in the live app to watch it stop and ask before it
+searches anything. The **How it ran** tab draws the agent's flow against the
+assessment's own reference chart, with the path that run took marked on it.
 
+---
+
+## It knows what it doesn't know
+
+Ask it about Data Analysts in Bangalore. It finds 72 relevant postings from 59
+distinct employers, computes a median advertised salary of INR 15.5L — and then
+refuses to recommend a band:
+
+| Confidence | Postings | Finding |
+|---|---:|---|
+| High | 72 | There are 72 relevant postings live with a median age of 11 days. |
+| Low | 6 | Median advertised pay is INR 1,550,000 per year (middle 50%: INR 1,462,500 to INR 1,825,000), from the 6 of 72 postings that disclose pay (8%). |
+
+> **Salary band:** not recommended — see notes
+>
+> *No salary band is recommended: only 6 of 72 relevant postings disclosed pay,
+> which is too thin to quote.*
+
+It has the median. It could print it as a headline and look authoritative. A
+brief that quotes a confident band off six postings is worse than one that says
+the data isn't there — so the figure is shown, tagged `Low`, carrying its own
+denominator, and kept out of the recommendation.
+
+Everything below exists to make that behaviour possible.
+
+[Read the full brief](samples/01_clear_data_analyst_bangalore/brief.md) ·
+[the one that pauses to ask](samples/02_ambiguous_engineer_texas/brief.md) ·
+[the one that broadens twice](samples/03_niche_role_broadens/brief.md)
+
+---
+
+## Run it
+
+```bash
+./scripts/setup.sh     # .venv, dependencies, a working .env
+make ui                # Streamlit at localhost:8501
 ```
-"Engineer, Texas"
-      ↓  pauses: which discipline? whole state or one city?
-"software" / "Austin"
-      ↓  plans titles → calls the jobs API → de-duplicates
-      ↓  analyses in parallel batches → merges deterministically
-Market brief: summary, insights with confidence tags, recommendations,
-              hiring outlook, run notes
+
+Python 3.10+. **No API keys required.** The setup script writes offline
+defaults, so a fresh clone runs and the whole test suite passes with a
+deterministic stub standing in for the model and a fixture provider for the
+jobs API. Add real keys to `.env` for live data.
+
+```bash
+make clear         # a request that needs no clarification
+make ambiguous     # one that stops and asks two questions
+make niche         # one that broadens its search twice
+make test          # 86 tests, no network
 ```
+
+Setup detail, configuration, rate limits and trade-offs:
+[`docs/setup.md`](docs/setup.md). Design reasoning:
+[`docs/writeup.md`](docs/writeup.md).
 
 ---
 
@@ -28,79 +72,23 @@ Market brief: summary, insights with confidence tags, recommendations,
 
 Every batch of postings goes to the model with one job: extract facts from each
 posting — is it relevant, which skills does it name, does it state a salary and
-in what period. The model is explicitly told not to count, average or summarise.
+over what period. The model is explicitly told not to count, average or
+summarise.
 
 Then [`app/scoring.py`](app/scoring.py) — plain Python, unit-tested — computes
 every number in the brief: posting counts, the salary median and interquartile
-range, per-posting skill frequencies, employer concentration, the confidence tag
-on each insight, and the hiring outlook verdict.
+range, per-posting skill frequencies, employer concentration, the confidence
+tag on each insight, and the hiring outlook verdict.
 
 The model gets one more turn at the end, to *phrase* those facts. It is handed
-the computed figures and told that every number it writes must already appear in
-them. The confidence tags and support counts are then re-attached from scoring,
-overriding anything the model said.
+the computed figures and told every number it writes must already appear in
+them. Confidence tags and support counts are then re-attached from scoring by
+id, overriding whatever the model wrote, and a guard checks that no figure
+changed in the rewording.
 
-This is why every figure in a brief traces back to specific postings, why the
-same postings always produce the same numbers, and why the agent can say
-"Low confidence, 4 postings" instead of quietly bluffing.
-
----
-
-## Setup
-
-```bash
-git clone <this repo>
-cd talent-market-scout
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env
-```
-
-### Run it with no API keys at all
-
-The repo ships with an offline mode so you can see the whole graph work before
-setting anything up. In `.env`:
-
-```ini
-LLM_MODEL=stub:offline
-LLM_FALLBACK_MODEL=stub:offline
-JOBS_PROVIDER=mock
-```
-
-```bash
-python cli.py "Data Analyst, Bangalore"      # runs straight through
-python cli.py "Engineer, Texas"              # pauses and asks you two questions
-pytest -q                                     # 86 tests, no network needed
-```
-
-`stub:offline` is a regex-based [test double](app/stub_llm.py), not an LLM. It
-exercises the plumbing — both interrupts, the retry loop, the parallel fan-out —
-and is what the test suite runs against. `mock` is a
-[deterministic jobs provider](app/tools/mock_provider.py) so sample runs are
-reproducible and tests need no quota.
-
-### Run it for real
-
-1. **LLM.** Any provider. Put the model string and the matching key in `.env`:
-   ```ini
-   LLM_MODEL=google_genai:gemini-2.0-flash
-   GOOGLE_API_KEY=...
-   ```
-   Switching to `anthropic:claude-sonnet-4-20250514` or `openai:gpt-4o-mini` is
-   a one-line change — models are built through LangChain's `init_chat_model`,
-   so no code knows which provider is in use.
-
-2. **Jobs data.** Free Adzuna key from <https://developer.adzuna.com/>:
-   ```ini
-   JOBS_PROVIDER=adzuna
-   ADZUNA_APP_ID=...
-   ADZUNA_APP_KEY=...
-   ```
-
-```bash
-python cli.py "Data Analyst, Bangalore"
-streamlit run ui/streamlit_app.py    # web UI that handles the pause
-```
+This is why every figure traces back to specific postings, why the same
+postings always produce the same numbers, and why the agent can say
+"Low confidence, 6 postings" instead of quietly bluffing.
 
 ---
 
@@ -196,6 +184,8 @@ round-trips what we put in it and nothing else.
 
 ---
 
+---
+
 ## What the agent does, step by step
 
 | Step | Node | What it does |
@@ -243,6 +233,8 @@ The signals that fired are reported alongside the verdict.
 
 ---
 
+---
+
 ## Edge cases
 
 | Case | Handling |
@@ -262,6 +254,51 @@ The signals that fired are reported alongside the verdict.
 
 ---
 
+## What running it taught me
+
+Four of these were found by pointing the agent at live data, not by reading my
+own code. Each one changed a number in the output.
+
+**The analyser was rejecting the planner's own search terms.** The planner
+proposed title variants, the jobs API returned postings for them, and the
+analyser then judged relevance against the user's original title — so it threw
+out 72 of 109 postings it had gone looking for on purpose. The fix was to pass
+`title_variants` into the batch state as accepted equivalents. Rejection rate
+went from 66% to 8%. The lesson that stuck: two nodes can each be correct
+about their own job and still disagree, and the state is where that disagreement
+hides.
+
+**The outlook verdict was reading pay secrecy as scarcity.** Data Analyst in
+Bangalore came back "Hard to fill" — with 59 employers hiring. The score was
+adding +1 for low pay disclosure and +1 for fresh postings, which are
+advertising behaviours, and weighting them equally with genuine scarcity
+signals. Rebuilt as a ladder where employer breadth outranks churn. Austin
+flipped from "Hard to fill" to "Competitive", which matches what the postings
+actually show.
+
+**Predicted salaries were being counted as disclosed salaries.** Adzuna returns
+a `salary_is_predicted` flag on estimates it generates itself. I was reading
+the figure and ignoring the flag, so the agent reported employer pay
+transparency that did not exist — Austin's disclosure rate dropped from 60% to
+15% once 34 estimates were excluded. The lower number is the true one, and it
+is the kind of error that would never surface in a demo.
+
+**Generated prose was being bound to computed facts by position.** The brief's
+confidence tags were zipped onto the model's sentences in order. When scoring
+merged two findings into one, every tag after it shifted by one row, producing a
+"Low confidence, 0 postings" tag on a real salary figure. Now each fact carries
+an id, the model's sentences are matched back by id, and a regex check confirms
+no figure was invented or dropped in the rewording.
+
+**And one found by deploying:** resuming a thread the checkpointer has lost
+does not raise. LangGraph quietly starts a fresh run with an empty request,
+which reaches the ambiguity check, finds nothing to search, and pauses again
+asking about nothing. The visitor loops with no error anywhere. That is what
+`thread_exists` and the SQLite checkpointer are for, and it is written up in
+[`docs/writeup.md`](docs/writeup.md).
+
+---
+
 ## Requirements checklist
 
 **Minimum bar**
@@ -276,7 +313,7 @@ The signals that fired are reported alongside the verdict.
 **Recommended**
 
 - [x] Web UI that handles the pause — [`ui/streamlit_app.py`](ui/streamlit_app.py)
-- [x] Deployed link — see [Deploying](#deploying); the app also accepts a visitor's own API keys when the shared quota runs out
+- [x] Deployed link — <https://scout-flow.streamlit.app/>; the app also accepts a visitor's own API keys when the shared quota runs out ([how](docs/setup.md#rate-limits))
 - [x] Second pause: user approves or edits the search plan (`ENABLE_PLAN_APPROVAL=1`)
 - [x] Parallel batch analysis with the `Send` API — [`app/nodes/analyse.py`](app/nodes/analyse.py)
 - [x] Retries and a fallback model for malformed output — [`app/llm.py`](app/llm.py)
@@ -287,67 +324,41 @@ The signals that fired are reported alongside the verdict.
 
 ---
 
-## Configuration
-
-Everything tunable is in `.env` and read once in [`app/config.py`](app/config.py).
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `LLM_MODEL` | `google_genai:gemini-2.0-flash` | `provider:model`, or `stub:offline` |
-| `LLM_FALLBACK_MODEL` | `…-flash-lite` | Used when the primary returns malformed output twice |
-| `JOBS_PROVIDER` | `mock` | `adzuna` or `mock` |
-| `MIN_POSTINGS` | 25 | Below this, broaden and retry |
-| `MAX_POSTINGS` | 400 | Hard cap before analysis |
-| `BATCH_SIZE` | 40 | Postings per analysis batch |
-| `MAX_BROADEN_RETRIES` | 2 | As the spec requires |
-| `ENABLE_PLAN_APPROVAL` | 0 | Set to 1 for the second pause |
-
 ---
 
-## Deploying
+## Known limitations
 
-The Streamlit UI runs free on Streamlit Community Cloud.
+The honest version, in full, is in [`docs/writeup.md`](docs/writeup.md) and
+[`docs/setup.md`](docs/setup.md). The short list:
 
-Deployed at <https://scout-flow.streamlit.app/>. To run your own copy:
+- **Relevance is the weak link.** A single LLM judgement per posting decides
+  `is_relevant`, and every figure downstream is a count over those judgements. A
+  systematic misjudgement on an ambiguous title silently skews everything. There
+  is no second opinion and no human review of exclusions.
+- **Advertised pay is not market pay.** It is the midpoint of advertised bands
+  from the minority of employers who publish them, which skews toward larger and
+  more junior-heavy employers. The brief reports the disclosure rate so a reader
+  can discount it, but it cannot correct the bias.
+- **One jobs source.** Adzuna's coverage varies by country and city. A thin
+  result may be a thin market or thin coverage, and the agent cannot tell which.
+- **Descriptions arrive truncated**, so a skill named late in a long posting is
+  invisible. Skills coverage is measured only over postings that named a skill,
+  and the brief says so.
+- **Skill merging is a dictionary.** Known variants collapse correctly; an
+  unseen variant becomes its own entry and splits a count.
+- **Annualisation assumes 2080 hours**, which is wrong for contract and shift
+  roles.
+- **Checkpoints are a local SQLite file.** A pause survives a restart but not a
+  redeploy, and nothing is shared across instances.
+- **One clarification round only.** If the answer is vague the agent assumes the
+  broadest reading and discloses it rather than asking again.
 
-1. <https://share.streamlit.io> → **New app** → pick this repo → main file
-   `ui/streamlit_app.py`.
-2. **Advanced settings → Secrets**: paste the contents of
-   [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example) with
-   your own values.
-3. Deploy.
-
-Streamlit supplies secrets through `st.secrets` rather than the environment,
-while `app/config.py` reads `os.getenv` at import. `ui/streamlit_app.py`
-bridges the two before that import runs, so the same variable names work both
-in a local `.env` and in the cloud.
-
-### Bring your own keys
-
-A shared deployment shares one quota, so the app lets a visitor supply their
-own key and run on it instead — there is a panel on the request screen, and it
-opens by itself when a run hits a rate limit or an invalid key.
-
-Those keys travel in LangGraph's `config["configurable"]`, which matters for
-two reasons. Every session on Community Cloud is served by one process, so a
-module global or an environment variable would let one visitor's run pick up
-another's key; and `config` is the one channel that reaches every node —
-including the ones the `Send` API fans out in parallel — without being written
-to the checkpointer, so a key never lands in a saved run. `Credentials`
-overrides `__repr__` so a key cannot surface through a traceback, and the model
-cache is keyed on a hash of the key rather than the key itself.
-[`tests/test_credentials.py`](tests/test_credentials.py) pins all of that.
-
-If the deployment has no keys at all, the app says so and opens the panel
-rather than failing mid-run.
-
-Checkpoints live in process memory, so a cold start loses an in-flight pause.
-For a real deployment, swap in `SqliteSaver` or `PostgresSaver`.
+---
 
 ## Tests
 
 ```bash
-pytest -q
+make test
 ```
 
 86 tests, no network and no keys required. They cover skill-variant merging,
@@ -362,28 +373,6 @@ checkpointing across a simulated restart, and a lost thread being detected
 rather than silently restarted.
 
 ---
-
-## Known limitations
-
-Written out properly in [`docs/writeup.md`](docs/writeup.md), with setup and
-trade-off notes in [`docs/setup.md`](docs/setup.md). The short version:
-
-- **Relevance is the weak link.** A single LLM judgement per posting decides
-  `is_relevant`, and everything downstream is a count over those judgements. A
-  systematic misjudgement on an ambiguous title silently skews every figure.
-  There is no second opinion and no human review of exclusions.
-- **Advertised pay is not market pay.** It is the midpoint of advertised bands
-  from the minority of employers who publish them, which skews toward larger and
-  more junior-heavy employers. The brief reports the disclosure rate so the
-  reader can discount it, but it cannot correct for the bias.
-- **One jobs source.** Adzuna's coverage varies by country and city. A thin
-  result may be a thin market or thin coverage, and the agent cannot tell which.
-- **Skill merging is a dictionary.** Known variants collapse correctly; an
-  unseen variant becomes its own entry and splits a count.
-- **Annualisation assumes 2080 hours.** Wrong for contract and shift roles.
-- **The checkpointer is in-memory**, so a restart loses an in-flight pause.
-- **One clarification round only.** If the answer is vague the agent assumes and
-  discloses rather than asking again.
 
 ## Repo layout
 
