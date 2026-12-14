@@ -40,6 +40,11 @@ denominator, and kept out of the recommendation.
 
 Everything below exists to make that behaviour possible.
 
+![The brief in the app: four findings, each tagged with its confidence and the postings behind it, and a recommendation section declining to quote a salary band](docs/screen-brief.png)
+
+*Every finding carries its own confidence tag and the count behind it. The
+recommendation declines the band rather than quoting one off two postings.*
+
 [Read the full brief](samples/01_clear_data_analyst_bangalore/brief.md) ·
 [the one that pauses to ask](samples/02_ambiguous_engineer_texas/brief.md) ·
 [the one that broadens twice](samples/03_niche_role_broadens/brief.md)
@@ -143,6 +148,12 @@ because aggregators list the same vacancy under several ids.
 
 ### The two routing decisions
 
+![The How it ran tab showing both routing decisions with the branch each took, and the three jobs-API calls the model chose with the number of postings each returned](docs/screen-routing.png)
+
+*The **How it ran** tab reports both decisions with the branch taken and why,
+then lists the API calls the model chose for itself — the agent explaining its
+own route rather than me asserting it took one.*
+
 Both are conditional edges that read a value a node already put in state. The
 edge functions make no model calls and do no I/O, so routing is deterministic
 and legible in a trace.
@@ -155,6 +166,12 @@ and legible in a trace.
    expresses both "retry" and "fan out into N parallel nodes", with no extra hop.
 
 ### The human-in-the-loop pause
+
+![The app paused mid-run, asking which engineering discipline is meant, with a free-text option and a note that a blank answer means the agent assumes the broadest reading](docs/screen-pause.png)
+
+*`Engineer, hyderabad` is too vague to search, so the run stops here. The stage
+rail shows how far it got; a blank answer is allowed and becomes a recorded
+assumption rather than a second round of questions.*
 
 ```python
 answers = interrupt({"type": "clarifying_questions", "questions": [...]})
@@ -207,6 +224,12 @@ round-trips what we put in it and nothing else.
 | 5 | `render_markdown` | Pure function of the brief, so JSON and Markdown can never disagree. |
 
 ### Confidence tags
+
+![Evidence tables showing demand and pay side by side, with a bar chart of the most requested skills and each skill's share](docs/screen-evidence.png)
+
+*The evidence behind the tags, including the denominators: 42 of 48 postings
+analysed, pay disclosed in 2 of 42, and skill shares measured only over the
+postings that named a skill.*
 
 Set by [`volume_confidence`](app/scoring.py) and
 [`salary_confidence`](app/scoring.py), with thresholds in
